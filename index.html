@@ -1054,7 +1054,7 @@ var LABELS={Q1:'1 · 5°P', Q2:'2 · 5°P', Q3:'3 · 5°P', Q4:'4 · 5°P', Q5:'
 var ALL_IDS=['D1','D2','D3','D4','D5','10','9','8','7','6','5','4','2','10A','9A','8A','7A','6A','5A','4A','1','J','G7','G6','G5','G3G4','G1G2','L1S','L1D','L2S','L2D','E7','E8','E3','E4','51','52','53','54','55','56','T1','T3','T4','81','82','83',
   'Q1','Q2','Q3','Q4','Q5','Q6','Q7','Q8','Q9','Q10','Q11','Q12','Q13'];
 
-var APP_VERSION='10.11.26-1';
+var APP_VERSION='05.12.26-1';
 var TD={},CT=null,CC=0,CCB=null;
 
 var db = null;
@@ -2478,9 +2478,127 @@ function markLoggedIn() {
   } catch(e) {}
 }
 
+// ══════════════════════════════════════════════════════════
+// ATTIVAZIONE DISPOSITIVO — un codice segreto, chiesto UNA volta
+// su ogni telefono/browser nuovo. Dopo, il telefono resta
+// autorizzato e il flusso è quello di sempre (PIN del giorno + nome).
+// Il codice non è scritto in chiaro: nel file c'è solo l'impronta (hash).
+// Per cambiare codice: console → makeActivationHash('NUOVOCODICE')
+// e incollare il risultato in ACT_HASH (tutti i telefoni lo richiederanno).
+// ══════════════════════════════════════════════════════════
+var ACT_HASH = '8541da8a02acd4df7ef554461864c749a3b0983856edd7e72c33737ed7d6b835';
+var ACT_KEY  = 'td21_device_act';
+var ACT_ROUNDS = 30000;
+
+function _sha256(bytes){
+  var K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  var H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  var l=bytes.length, n=(((l+9)+63)>>6)<<6, m=new Uint8Array(n);
+  m.set(bytes); m[l]=0x80;
+  var bits=l*8; m[n-4]=(bits>>>24)&255; m[n-3]=(bits>>>16)&255; m[n-2]=(bits>>>8)&255; m[n-1]=bits&255;
+  var w=new Array(64);
+  for(var o=0;o<n;o+=64){
+    for(var i=0;i<16;i++) w[i]=(m[o+i*4]<<24)|(m[o+i*4+1]<<16)|(m[o+i*4+2]<<8)|m[o+i*4+3];
+    for(i=16;i<64;i++){
+      var a1=w[i-15], a2=w[i-2];
+      var s0=((a1>>>7)|(a1<<25))^((a1>>>18)|(a1<<14))^(a1>>>3);
+      var s1=((a2>>>17)|(a2<<15))^((a2>>>19)|(a2<<13))^(a2>>>10);
+      w[i]=(w[i-16]+s0+w[i-7]+s1)|0;
+    }
+    var a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+    for(i=0;i<64;i++){
+      var S1=((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7));
+      var ch=(e&f)^(~e&g);
+      var t1=(h+S1+ch+K[i]+w[i])|0;
+      var S0=((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10));
+      var mj=(a&b)^(a&c)^(b&c);
+      var t2=(S0+mj)|0;
+      h=g; g=f; f=e; e=(d+t1)|0; d=c; c=b; b=a; a=(t1+t2)|0;
+    }
+    H[0]=(H[0]+a)|0; H[1]=(H[1]+b)|0; H[2]=(H[2]+c)|0; H[3]=(H[3]+d)|0;
+    H[4]=(H[4]+e)|0; H[5]=(H[5]+f)|0; H[6]=(H[6]+g)|0; H[7]=(H[7]+h)|0;
+  }
+  var out=new Uint8Array(32);
+  for(i=0;i<8;i++){ out[i*4]=(H[i]>>>24)&255; out[i*4+1]=(H[i]>>>16)&255; out[i*4+2]=(H[i]>>>8)&255; out[i*4+3]=H[i]&255; }
+  return out;
+}
+function makeActivationHash(code){
+  var s = 'td21|' + String(code||'').toUpperCase().replace(/\s+/g,'');
+  var b = new Uint8Array(s.length); for(var i=0;i<s.length;i++) b[i]=s.charCodeAt(i)&255;
+  var h = _sha256(b);
+  for(var r=0;r<ACT_ROUNDS;r++) h = _sha256(h);
+  var hex=''; for(i=0;i<32;i++) hex += ('0'+h[i].toString(16)).slice(-2);
+  return hex;
+}
+function deviceActivated(){
+  try{
+    var v = localStorage.getItem(ACT_KEY);
+    if (v === ACT_HASH) return true;
+    // Telefoni già in uso prima di questa funzione: restano autorizzati una volta sola
+    // (solo se non hanno mai avuto la chiave — dopo un cambio codice NON vale più).
+    if (v === null && localStorage.getItem('td21_user')){
+      localStorage.setItem(ACT_KEY, ACT_HASH);
+      return true;
+    }
+  }catch(e){}
+  return false;
+}
+function showActivation(done){
+  var ov = document.getElementById('actOv');
+  if (ov) ov.remove();
+  ov = document.createElement('div');
+  ov.id = 'actOv';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:10000;background:#1a1510;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 24px;gap:12px;text-align:center;';
+  ov.innerHTML =
+    '<div style="font-size:11px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#c9a940;">Terrazza Duomo 21</div>'+
+    '<div style="font-size:19px;font-weight:300;color:#f0e6d2;margin-top:6px;">Attiva questo dispositivo</div>'+
+    '<div style="font-size:12px;color:#8c7d6a;max-width:280px;line-height:1.5;">Inserisci il codice di attivazione. Lo chiede una sola volta su ogni telefono nuovo.</div>'+
+    '<input id="actIn" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" '+
+      'style="width:100%;max-width:260px;margin-top:8px;padding:14px;text-align:center;font-size:22px;font-weight:700;letter-spacing:5px;text-transform:uppercase;background:rgba(255,255,255,.08);border:2px solid #c9a940;border-radius:12px;color:#f0e6d2;outline:none;">'+
+    '<div id="actErr" style="font-size:12px;color:#e57373;font-weight:700;min-height:16px;"></div>'+
+    '<button id="actBtn" style="width:100%;max-width:260px;padding:14px;background:#c9a940;border:none;border-radius:12px;color:#1a1510;font-size:15px;font-weight:800;cursor:pointer;">Attiva</button>';
+  document.body.appendChild(ov);
+  var inp = ov.querySelector('#actIn'), err = ov.querySelector('#actErr'), btn = ov.querySelector('#actBtn');
+  var fails = 0, lockUntil = 0;
+  function tryIt(){
+    var now = Date.now();
+    if (now < lockUntil){ err.textContent = 'Troppi tentativi — attendi ' + Math.ceil((lockUntil-now)/1000) + 's'; return; }
+    var code = inp.value.toUpperCase().replace(/\s+/g,'');
+    if (!code){ return; }
+    btn.disabled = true; err.style.color = '#8c7d6a'; err.textContent = 'Verifico…';
+    setTimeout(function(){
+      var ok = false;
+      try{ ok = (makeActivationHash(code) === ACT_HASH); }catch(e){}
+      btn.disabled = false;
+      if (ok){
+        try{ localStorage.setItem(ACT_KEY, ACT_HASH); }catch(e){}
+        err.style.color = '#81C784'; err.textContent = '✓ Dispositivo attivato';
+        inp.blur();
+        setTimeout(function(){
+          ov.remove();
+          if (typeof resetViewportShift === 'function') resetViewportShift();
+          done();
+        }, 450);
+      } else {
+        fails++;
+        err.style.color = '#e57373';
+        if (fails >= 5){ lockUntil = Date.now() + 60000; fails = 0; err.textContent = 'Troppi tentativi — attendi 60s'; }
+        else err.textContent = 'Codice errato';
+        if (navigator.vibrate) navigator.vibrate(180);
+        inp.value = '';
+      }
+    }, 30);
+  }
+  btn.onclick = tryIt;
+  inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') tryIt(); });
+  setTimeout(function(){ try{ inp.focus(); }catch(e){} }, 300);
+}
+
 function initLogin() {
   var screen = document.getElementById('login-screen');
   if (!screen) return;
+  // Telefono nuovo → prima il codice di attivazione, poi il solito PIN del giorno
+  if (!deviceActivated()){ showActivation(function(){ initLogin(); }); return; }
 
   if (isLoggedIn()) {
     screen.classList.add('hidden');
@@ -2659,11 +2777,11 @@ function generatePDF(ts){
     });
 
     // Compute totals
-    var totalG=0, totalS=0, totalVal=0, spC={}, sfC={};
+    var totalG=0, totalS=0, totalVal=0, spC={}, sfC={}, dtS=0, dtN=0;
     active.forEach(function(id){
       normalizeClients(storedTD[id].clients).forEach(function(c){
         if(c.pr) return;
-        expandBottles(c.bottles).forEach(function(b){ if(!b.spirit) return; var q=parseInt(b.qty)||0; totalG+=q; spC[b.spirit]=(spC[b.spirit]||0)+q; });
+        expandBottles(c.bottles).forEach(function(b){ if(!b.spirit) return; var q=parseInt(b.qty)||0; totalG+=q; var _ex=bottleExitMs(b); if(_ex){ dtS+=_ex; dtN++; } spC[b.spirit]=(spC[b.spirit]||0)+q; });
         Object.keys(c.softs||{}).forEach(function(sid){ var v=c.softs[sid]; totalS+=v; var sd=SOFTS.find(function(s){return s.id===sid;}); if(sd&&v>0) sfC[sd.n]=(sfC[sd.n]||0)+v; });
         totalVal += totEur(c);
       });
@@ -2742,6 +2860,7 @@ function generatePDF(ts){
         '<div class="kpi"><div class="kval">' + totalG + '</div><div class="klbl">Bottiglie</div></div>'+
         '<div class="kpi"><div class="kval">' + active.length + '</div><div class="klbl">Tavoli</div></div>'+
       '</div>'+
+      (dtN>0 ? '<div style="margin:-10px 0 18px;text-align:center;font-size:11px;font-weight:700;color:#6a5c46;">\u23F1 Tempo medio uscita bottiglie: <b style="color:#9a7820;">'+fmtExitMin(dtS,dtN)+'</b> <span style="opacity:.7;">(su '+dtN+' bottiglie)</span></div>' : '')+
       '<div class="sec"><div class="sec-lbl">Dettaglio per tavolo</div>'+
         '<table><thead><tr><th>Tavolo</th><th class="rnum">Valore</th><th class="rnum">Bottiglie</th></tr></thead>'+
         '<tbody>' + rows + '</tbody></table></div>'+
@@ -2870,8 +2989,12 @@ function fmtMonthName(m){
 }
 function isFriSatSun(d){ var w=d.getDay(); return w===5||w===6||w===0; }
 
+// Tempo di uscita di una bottiglia (ms) = uscita - inserimento; 0 se manca uno dei due orari
+function bottleExitMs(b){ return (b && b.inserted_at && b.out_at && b.out_at>b.inserted_at) ? (b.out_at-b.inserted_at) : 0; }
+// Media in testo ('34 min' oppure '1h 35'), '' se non ci sono dati
+function fmtExitMin(sum,n){ if(!n) return ''; var m=Math.round(sum/n/60000); return m>=90 ? Math.floor(m/60)+'h '+String(m%60).padStart(2,'0') : m+' min'; }
 function aggregateTurns(turns){
-  var bottles=0,value=0,spC={},sfC={};
+  var bottles=0,value=0,spC={},sfC={},dtS=0,dtN=0;
   turns.forEach(function(item){
     var std=item.data||{};
     Object.keys(std).forEach(function(id){
@@ -2881,6 +3004,7 @@ function aggregateTurns(turns){
         expandBottles(c.bottles).forEach(function(b){
           if(!b.spirit) return;
           var q=parseInt(b.qty)||0; bottles+=q;
+          var _ex=bottleExitMs(b); if(_ex){ dtS+=_ex; dtN++; }
           spC[b.spirit]=(spC[b.spirit]||0)+q;
           value+=q*bottlePrice(b);
         });
@@ -2902,7 +3026,7 @@ function aggregateTurns(turns){
       });
     });
   });
-  return {bottles:bottles,value:value,spC:spC,sfC:sfC,turns:turns.length};
+  return {bottles:bottles,value:value,spC:spC,sfC:sfC,turns:turns.length,dtS:dtS,dtN:dtN};
 }
 
 function deltaHtml(c,p){
@@ -4013,7 +4137,7 @@ function openMonthlyReport(){
     var html='<div style="font-size:11px;color:var(--muted);margin-bottom:12px;padding:0 2px;">Seleziona il mese da esportare in PDF</div>';
     months.forEach(function(m){
       var agg=aggregateTurns(m.items);
-      html+='<div class="pdf-item" data-mk="'+m.key+'" style="cursor:pointer;"><div class="pdf-item-left"><div class="pdf-item-date">'+m.label+'</div><div class="pdf-item-sub">'+m.items.length+' serat'+(m.items.length===1?'a':'e')+'</div></div><div class="pdf-item-right"><div class="pdf-item-val">'+(agg.value>0?fmtEur(agg.value):'—')+'</div><div class="pdf-item-pill">\u{1F37E} '+agg.bottles+'</div></div><span style="color:var(--muted);font-size:18px;margin-left:4px;">\u203A</span></div>';
+      html+='<div class="pdf-item" data-mk="'+m.key+'" style="cursor:pointer;"><div class="pdf-item-left"><div class="pdf-item-date">'+m.label+'</div><div class="pdf-item-sub">'+m.items.length+' serat'+(m.items.length===1?'a':'e')+(agg.dtN?' \u00B7 \u23F1 '+fmtExitMin(agg.dtS,agg.dtN):'')+'</div></div><div class="pdf-item-right"><div class="pdf-item-val">'+(agg.value>0?fmtEur(agg.value):'—')+'</div><div class="pdf-item-pill">\u{1F37E} '+agg.bottles+'</div></div><span style="color:var(--muted);font-size:18px;margin-left:4px;">\u203A</span></div>';
     });
     list.innerHTML=html;
     list.querySelectorAll('.pdf-item[data-mk]').forEach(function(el){
@@ -4034,7 +4158,7 @@ function generateMonthlyPDF(monthKey){
     var firstD=tsToMilan(items[0].ts);
     var monthLabel=fmtMonthName(firstD.getMonth())+' '+firstD.getFullYear();
 
-    var totalVal=0, totalBot=0, totalTurni=items.length;
+    var totalVal=0, totalBot=0, totalTurni=items.length, dtS=0, dtN=0;
     var brandC={}; // classifica per MARCA
     var catC={};   // per categoria
 
@@ -4047,6 +4171,7 @@ function generateMonthlyPDF(monthKey){
           expandBottles(c.bottles).forEach(function(b){
             if(!isRealBottle(b)) return;
             var q=parseInt(b.qty)||0; totalBot+=q;
+            var _ex=bottleExitMs(b); if(_ex){ dtS+=_ex; dtN++; }
             var _bn=b.brand||bottleLabel(b);
             brandC[_bn]=(brandC[_bn]||0)+q;
             catC[b.spirit]=(catC[b.spirit]||0)+q;
@@ -4085,17 +4210,17 @@ function generateMonthlyPDF(monthKey){
     }).join('');
 
     var nightRows=items.map(function(item){
-      var iVal=0,iBot=0; var std=item.data||{};
+      var iVal=0,iBot=0,iDs=0,iDn=0; var std=item.data||{};
       Object.keys(std).forEach(function(id){
         var t=std[id]; if(!t||!t.clients) return;
         normalizeClients(t.clients).forEach(function(c){
           if(c.pr) return;
-          expandBottles(c.bottles).forEach(function(b){ if(isRealBottle(b)){var q=parseInt(b.qty)||0;iBot+=q;iVal+=q*bottlePrice(b);} });
+          expandBottles(c.bottles).forEach(function(b){ if(isRealBottle(b)){var q=parseInt(b.qty)||0;iBot+=q;iVal+=q*bottlePrice(b);var _e2=bottleExitMs(b);if(_e2){iDs+=_e2;iDn++;}} });
         });
       });
       var d=tsToMilan(item.ts);
       var gg=['Dom','Lun','Mar','Mer','Gio','Ven','Sab'];
-      return '<tr><td style="padding:7px 10px;border-bottom:1px solid #e8e4dc;font-size:12px;font-weight:700;color:#1a1510;white-space:nowrap;">'+gg[d.getDay()]+' '+d.getDate()+'/'+String(d.getMonth()+1).padStart(2,'0')+'</td><td style="padding:7px 10px;border-bottom:1px solid #e8e4dc;font-size:12px;text-align:center;color:#5c5244;">'+(item.tavoli||0)+'</td><td style="padding:7px 10px;border-bottom:1px solid #e8e4dc;font-size:12px;text-align:center;color:#5c5244;">'+iBot+'</td><td style="padding:7px 10px;border-bottom:1px solid #e8e4dc;font-size:13px;font-weight:800;text-align:right;color:#9a7820;">'+fmtEur(iVal)+'</td></tr>';
+      return '<tr><td style="padding:7px 10px;border-bottom:1px solid #e8e4dc;font-size:12px;font-weight:700;color:#1a1510;white-space:nowrap;">'+gg[d.getDay()]+' '+d.getDate()+'/'+String(d.getMonth()+1).padStart(2,'0')+'</td><td style="padding:7px 10px;border-bottom:1px solid #e8e4dc;font-size:12px;text-align:center;color:#5c5244;">'+(item.tavoli||0)+'</td><td style="padding:7px 10px;border-bottom:1px solid #e8e4dc;font-size:12px;text-align:center;color:#5c5244;">'+iBot+'</td><td style="padding:7px 10px;border-bottom:1px solid #e8e4dc;font-size:12px;text-align:center;color:#5c5244;">'+(iDn?fmtExitMin(iDs,iDn):'\u2014')+'</td><td style="padding:7px 10px;border-bottom:1px solid #e8e4dc;font-size:13px;font-weight:800;text-align:right;color:#9a7820;">'+fmtEur(iVal)+'</td></tr>';
     }).join('');
 
     var html='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Rapporto '+monthLabel+'</title><style>'+
@@ -4115,9 +4240,10 @@ function generateMonthlyPDF(monthKey){
         '<td style="background:#f5f2ec;border:2px solid #cec8be;border-radius:8px;padding:13px;text-align:center;width:33%;"><div style="font-size:23px;font-weight:900;">'+totalBot+'</div><div style="font-size:8px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:#8c7d6a;margin-top:3px;">Bottiglie</div></td>'+
         '<td style="background:#f5f2ec;border:2px solid #cec8be;border-radius:8px;padding:13px;text-align:center;width:33%;"><div style="font-size:18px;font-weight:900;">'+fmtEur(avgT)+'</div><div style="font-size:8px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:#8c7d6a;margin-top:3px;">Media/serata</div></td>'+
       '</tr></table>'+
+      (dtN>0?'<div style="margin:-10px 0 18px;text-align:center;font-size:11px;font-weight:700;color:#6a5c46;">\u23F1 Tempo medio uscita bottiglie: <b style="color:#9a7820;">'+fmtExitMin(dtS,dtN)+'</b> <span style="opacity:.7;">(su '+dtN+' bottiglie)</span></div>':'')+
       '<div style="margin-bottom:18px;"><div class="pb">\u{1F3C6} Bottiglie pi\u00F9 vendute (classifica)</div><table width="100%" style="border-collapse:collapse;">'+(brandRows||'<tr><td style="padding:10px;color:#8c7d6a;">Nessun dato</td></tr>')+'</table></div>'+
       '<div style="margin-bottom:18px;"><div class="pb">Per categoria</div><table width="100%" style="border-collapse:collapse;">'+(catRows||'')+'</table></div>'+
-      '<div style="margin-bottom:18px;"><div class="pb">Dettaglio serate</div><table width="100%" style="border-collapse:collapse;"><thead><tr style="background:#1a1510;"><th style="padding:7px 10px;text-align:left;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#c9a940;">Data</th><th style="padding:7px 10px;text-align:center;font-size:9px;color:#c9a940;text-transform:uppercase;letter-spacing:.1em;">Tavoli</th><th style="padding:7px 10px;text-align:center;font-size:9px;color:#c9a940;text-transform:uppercase;letter-spacing:.1em;">Bott.</th><th style="padding:7px 10px;text-align:right;font-size:9px;color:#c9a940;text-transform:uppercase;letter-spacing:.1em;">Valore</th></tr></thead><tbody>'+nightRows+'</tbody></table></div>'+
+      '<div style="margin-bottom:18px;"><div class="pb">Dettaglio serate</div><table width="100%" style="border-collapse:collapse;"><thead><tr style="background:#1a1510;"><th style="padding:7px 10px;text-align:left;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#c9a940;">Data</th><th style="padding:7px 10px;text-align:center;font-size:9px;color:#c9a940;text-transform:uppercase;letter-spacing:.1em;">Tavoli</th><th style="padding:7px 10px;text-align:center;font-size:9px;color:#c9a940;text-transform:uppercase;letter-spacing:.1em;">Bott.</th><th style="padding:7px 10px;text-align:center;font-size:9px;color:#c9a940;text-transform:uppercase;letter-spacing:.1em;">\u23F1 Uscita</th><th style="padding:7px 10px;text-align:right;font-size:9px;color:#c9a940;text-transform:uppercase;letter-spacing:.1em;">Valore</th></tr></thead><tbody>'+nightRows+'</tbody></table></div>'+
       '<div style="margin-top:20px;padding-top:10px;border-top:2px solid #cec8be;display:flex;justify-content:space-between;font-size:9px;color:#8c7d6a;"><span>Terrazza Duomo 21 \u00B7 Milano</span><span style="font-weight:700;">'+monthLabel+' \u00B7 '+totalBot+' bottiglie \u00B7 '+fmtEur(totalVal)+'</span></div>'+
       '</body></html>';
 
