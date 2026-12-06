@@ -1054,7 +1054,7 @@ var LABELS={Q1:'1 · 5°P', Q2:'2 · 5°P', Q3:'3 · 5°P', Q4:'4 · 5°P', Q5:'
 var ALL_IDS=['D1','D2','D3','D4','D5','10','9','8','7','6','5','4','2','10A','9A','8A','7A','6A','5A','4A','1','J','G7','G6','G5','G3G4','G1G2','L1S','L1D','L2S','L2D','E7','E8','E3','E4','51','52','53','54','55','56','T1','T3','T4','81','82','83',
   'Q1','Q2','Q3','Q4','Q5','Q6','Q7','Q8','Q9','Q10','Q11','Q12','Q13'];
 
-var APP_VERSION='05.12.26-1';
+var APP_VERSION='06.12.26-2';
 var TD={},CT=null,CC=0,CCB=null;
 
 var db = null;
@@ -1401,7 +1401,7 @@ function openStoricoModal(ts) {
     active.forEach(function(id) {
       normalizeClients(storedTD[id].clients).forEach(function(c) {
         expandBottles(c.bottles).forEach(function(b) { if (!b.spirit) return; var q = parseInt(b.qty) || 0; totalG += q;
-        if(b.inserted_at && b.out_at && b.out_at>b.inserted_at){ _dtSum+=(b.out_at-b.inserted_at); _dtN++; } var _k=(b.spirit==='✏️ Personalizzata'&&b.brand)?b.brand:b.spirit; spC[_k] = (spC[_k] || 0) + q; });
+        var _ex=bottleExitMs(b); if(_ex!==null){ _dtSum+=_ex; _dtN++; } var _k=(b.spirit==='✏️ Personalizzata'&&b.brand)?b.brand:b.spirit; spC[_k] = (spC[_k] || 0) + q; });
         Object.keys(c.softs || {}).forEach(function(sid) { var v = c.softs[sid]; totalS += v; var sd = SOFTS.find(function(s) { return s.id === sid; }); if (sd && v > 0) sfC[sd.n] = (sfC[sd.n] || 0) + v; });
       });
     });
@@ -2781,7 +2781,7 @@ function generatePDF(ts){
     active.forEach(function(id){
       normalizeClients(storedTD[id].clients).forEach(function(c){
         if(c.pr) return;
-        expandBottles(c.bottles).forEach(function(b){ if(!b.spirit) return; var q=parseInt(b.qty)||0; totalG+=q; var _ex=bottleExitMs(b); if(_ex){ dtS+=_ex; dtN++; } spC[b.spirit]=(spC[b.spirit]||0)+q; });
+        expandBottles(c.bottles).forEach(function(b){ if(!b.spirit) return; var q=parseInt(b.qty)||0; totalG+=q; var _ex=bottleExitMs(b); if(_ex!==null){ dtS+=_ex; dtN++; } spC[b.spirit]=(spC[b.spirit]||0)+q; });
         Object.keys(c.softs||{}).forEach(function(sid){ var v=c.softs[sid]; totalS+=v; var sd=SOFTS.find(function(s){return s.id===sid;}); if(sd&&v>0) sfC[sd.n]=(sfC[sd.n]||0)+v; });
         totalVal += totEur(c);
       });
@@ -2990,7 +2990,27 @@ function fmtMonthName(m){
 function isFriSatSun(d){ var w=d.getDay(); return w===5||w===6||w===0; }
 
 // Tempo di uscita di una bottiglia (ms) = uscita - inserimento; 0 se manca uno dei due orari
-function bottleExitMs(b){ return (b && b.inserted_at && b.out_at && b.out_at>b.inserted_at) ? (b.out_at-b.inserted_at) : 0; }
+// Bottiglie che si prendono dal DEPOSITO (2 piani sopra): il tempo di uscita parte 4 minuti dopo l'inserimento.
+var DEPOT_DELAY_MS = 4*60000;
+var DEPOT_BRANDS = {};
+["Jack Daniel's","The Glenlivet 12yo","The Glenlivet 15yo","The Glenlivet 18yo","Jägermeister 70cl","Don Julio 1942",
+ "Clase Azul Plata","Clase Azul Reposado","Clase Azul Añejo","Clase Azul Ultra Premium",
+ "Volcán de mi Tierra Reposado","Volcán de mi Tierra Cristalino","Volcán de mi Tierra X.A.",
+ "Patrón Silver","Patrón Reposado","Patrón XO Café","Patrón Añejo",
+ "Casamigos Blanco","Casamigos Reposado","Casamigos Añejo","Casamigos Mezcal",
+ "Bumbu XO","Don Papa Baroko","Diplomatico","Cîroc 70cl","Crystal Head 70cl","Belvedere 10 Illuminator 70cl","Belvedere Jeroboam Illuminator 300cl","Belvedere Mathusalem Illuminator 600cl",
+ "Johnnie Walker Black Label","Johnnie Walker Blue Label","Absolut Elyx 70cl","Beluga 70cl","Bombay Sapphire Premier Cru 70cl",
+ "Chivas 12yo","Aberlour 12yo","Jameson Black Barrel","Macallan 12yo","Michter's Bourbon","La Hechicera","Santa Teresa",
+ "Zacapa 23 Solera","Hennessy V.S.","Hennessy X.O.","Martell V.S.","Martell V.S.O.P",
+ "Dom Pérignon 2013 Magnum 1,5lt","Dom Pérignon Rosé Magnum 1,5lt","Dom Pérignon Luminous Magnum 1,5lt","Bottega Gold"
+].forEach(function(n){ DEPOT_BRANDS[n]=1; });
+// null = mancano gli orari; altrimenti ms (per le bottiglie del deposito meno 4 min, minimo 0)
+function bottleExitMs(b){
+  if(!(b && b.inserted_at && b.out_at && b.out_at>b.inserted_at)) return null;
+  var d = b.out_at - b.inserted_at;
+  if(b.brand && DEPOT_BRANDS[b.brand]) d = Math.max(0, d - DEPOT_DELAY_MS);
+  return d;
+}
 // Media in testo ('34 min' oppure '1h 35'), '' se non ci sono dati
 function fmtExitMin(sum,n){ if(!n) return ''; var m=Math.round(sum/n/60000); return m>=90 ? Math.floor(m/60)+'h '+String(m%60).padStart(2,'0') : m+' min'; }
 function aggregateTurns(turns){
@@ -3004,7 +3024,7 @@ function aggregateTurns(turns){
         expandBottles(c.bottles).forEach(function(b){
           if(!b.spirit) return;
           var q=parseInt(b.qty)||0; bottles+=q;
-          var _ex=bottleExitMs(b); if(_ex){ dtS+=_ex; dtN++; }
+          var _ex=bottleExitMs(b); if(_ex!==null){ dtS+=_ex; dtN++; }
           spC[b.spirit]=(spC[b.spirit]||0)+q;
           value+=q*bottlePrice(b);
         });
@@ -4171,7 +4191,7 @@ function generateMonthlyPDF(monthKey){
           expandBottles(c.bottles).forEach(function(b){
             if(!isRealBottle(b)) return;
             var q=parseInt(b.qty)||0; totalBot+=q;
-            var _ex=bottleExitMs(b); if(_ex){ dtS+=_ex; dtN++; }
+            var _ex=bottleExitMs(b); if(_ex!==null){ dtS+=_ex; dtN++; }
             var _bn=b.brand||bottleLabel(b);
             brandC[_bn]=(brandC[_bn]||0)+q;
             catC[b.spirit]=(catC[b.spirit]||0)+q;
@@ -4215,7 +4235,7 @@ function generateMonthlyPDF(monthKey){
         var t=std[id]; if(!t||!t.clients) return;
         normalizeClients(t.clients).forEach(function(c){
           if(c.pr) return;
-          expandBottles(c.bottles).forEach(function(b){ if(isRealBottle(b)){var q=parseInt(b.qty)||0;iBot+=q;iVal+=q*bottlePrice(b);var _e2=bottleExitMs(b);if(_e2){iDs+=_e2;iDn++;}} });
+          expandBottles(c.bottles).forEach(function(b){ if(isRealBottle(b)){var q=parseInt(b.qty)||0;iBot+=q;iVal+=q*bottlePrice(b);var _e2=bottleExitMs(b);if(_e2!==null){iDs+=_e2;iDn++;}} });
         });
       });
       var d=tsToMilan(item.ts);
