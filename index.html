@@ -324,6 +324,11 @@ select:focus,input:focus{border-color:var(--gold2);}
 .bottle-out-check{width:22px;height:22px;border-radius:6px;border:2px solid var(--muted);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;font-weight:900;color:#fff;background:var(--bg);transition:all .12s;}
 .bottle-out-row.done .bottle-out-check{background:#2E7D32;border-color:#2E7D32;}
 .bottle-out-lbl{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.03em;}
+.bottle-hold{flex:0 0 auto;display:flex;align-items:center;gap:6px;margin-top:8px;padding:8px 11px;border-radius:8px;background:var(--bg3);border:2px solid var(--border);cursor:pointer;font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.03em;white-space:nowrap;}
+.bottle-hold.on{background:#C62828;border-color:#C62828;color:#fff;}
+.bcard.onhold{border-color:#C62828 !important;}
+#holdBanner{position:fixed;top:0;left:0;right:0;z-index:9450;background:#C62828;color:#fff;padding:max(8px,env(safe-area-inset-top,8px)) 14px 8px;font-size:12px;font-weight:800;letter-spacing:.02em;box-shadow:0 3px 14px rgba(0,0,0,.35);display:none;cursor:pointer;line-height:1.35;}
+#holdBanner .hb-t{font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.9;}
 .bottle-out-row.done .bottle-out-lbl{color:#2E7D32;}
 
 /* DRAG TO TRANSFER */
@@ -1066,7 +1071,7 @@ var LABELS={Q1:'1 · 5°P', Q2:'2 · 5°P', Q3:'3 · 5°P', Q4:'4 · 5°P', Q5:'
 var ALL_IDS=['D1','D2','D3','D4','D5','10','9','8','7','6','5','4','2','10A','9A','8A','7A','6A','5A','4A','1','J','G7','G6','G5','G3G4','G1G2','L1S','L1D','L2S','L2D','E7','E8','E3','E4','51','52','53','54','55','56','T1','T3','T4','81','82','83',
   'Q1','Q2','Q3','Q4','Q5','Q6','Q7','Q8','Q9','Q10','Q11','Q12','Q13'];
 
-var APP_VERSION='07.12.26-9';
+var APP_VERSION='07.12.26-11';
 var TD={},CT=null,CC=0,CCB=null;
 
 var db = null;
@@ -1470,7 +1475,7 @@ function openStoricoModal(ts) {
         '<div class="kpi"><div class="kval">' + active.length + '</div><div class="klbl">Tavoli</div></div>' +
         '<div class="kpi"><div class="kval">' + totalS + '</div><div class="klbl">Soft</div></div>' +
       '</div>' +
-      (_dtN>0 ? '<div style="margin:-6px 0 12px;text-align:center;font-size:11px;font-weight:700;color:var(--muted);">\u23F1 Tempo medio uscita bottiglie: <b style="color:var(--gold);">'+Math.round(_dtSum/_dtN/60000)+' min</b> <span style="opacity:.7;">(su '+_dtN+' bottiglie)</span></div>' : '') +
+      (_dtN>0 ? '<div style="margin:-6px 0 12px;text-align:center;font-size:11px;font-weight:700;color:var(--muted);">\u23F1 Tempo medio uscita bottiglie: <b style="color:var(--gold);">'+Math.round(_dtSum/_dtN/60000)+' min</b> <span style="opacity:.7;">(su '+_dtN+' bottiglie; oltre 15 min contati 4,5 min)</span></div>' : '') +
       '<div class="rsec"><div class="rslbl">Per tavolo</div>' +
         '<table class="rtable"><thead><tr><th>Tavolo</th><th style="text-align:right">Bottiglie</th></tr></thead><tbody>' + rows + '</tbody></table>' +
       '</div>' +
@@ -1889,16 +1894,19 @@ function renderSheet(){
     var outDone = (_pend>0) ? '' : ' done';
     var outLbl = (_pend>0) ? 'Segna come uscita' : '✓ Bottiglia uscita';
     var outCheckMark = (_pend>0) ? '' : '✓';
-    var bottleOut = isRealBottle(b) ? ('<div class="bottle-out-row'+outDone+'" onclick="togBottleOut('+i+')"><div class="bottle-out-check">'+outCheckMark+'</div><span class="bottle-out-lbl">'+outLbl+'</span></div>') : '';
+    var _onHold = !!b.hold_at;
+    var holdBtn = (isRealBottle(b) && _pend>0) ? ('<div class="bottle-hold'+(_onHold?' on':'')+'" onclick="togBottleHold('+i+')">'+(_onHold?'\u25B6 Riprendi':'\u23F8 In attesa')+'</div>') : '';
+    var bottleOut = isRealBottle(b) ? ('<div style="display:flex;gap:8px;align-items:stretch;"><div class="bottle-out-row'+outDone+'" style="flex:1;min-width:0;" onclick="togBottleOut('+i+')"><div class="bottle-out-check">'+outCheckMark+'</div><span class="bottle-out-lbl">'+outLbl+'</span></div>'+holdBtn+'</div>') : '';
     var bottleTimes = '';
-    if(isRealBottle(b) && (b.inserted_at || b.out_at)){
+    if(isRealBottle(b) && (b.inserted_at || b.out_at || b.hold_at)){
       var _ins = b.inserted_at ? clockMilan(b.inserted_at) : '--:--';
       var _out = b.out_at ? clockMilan(b.out_at) : '--:--';
       var _insBy = b.by ? ' ('+b.by+')' : '';
       var _outBy = b.out_by ? ' ('+b.out_by+')' : '';
-      bottleTimes = '<div class="bottle-times">\u{1F551} Inserita '+_ins+_insBy+'  \u00B7  \u2705 Uscita '+_out+_outBy+'</div>';
+      var _hm = (parseInt(b.hold_ms)||0);
+      bottleTimes = '<div class="bottle-times">\u{1F551} Inserita '+_ins+_insBy+'  \u00B7  \u2705 Uscita '+_out+_outBy+(_hm?'  \u00B7  \u23F8 attesa '+Math.max(1,Math.round(_hm/60000))+' min':'')+'</div>';
     }
-    bottles+='<div class="bcard"><div class="br1"><select style="flex:1" onchange="updBSpirit('+i+',this.value)">'+opts+'</select><button class="bdel" onclick="remB('+i+')">✕</button></div><div class="br2">'+brandField+'<div class="qctrl"><button onclick="qB('+i+',-1)">−</button><span id="bq'+i+'">'+(b.qty||1)+'</span><button onclick="qB('+i+',1)">+</button></div></div>'+customPriceField+bottleOut+bottleTimes+'</div>';
+    bottles+='<div class="bcard'+(_onHold?' onhold':'')+'"><div class="br1"><select style="flex:1" onchange="updBSpirit('+i+',this.value)">'+opts+'</select><button class="bdel" onclick="remB('+i+')">✕</button></div><div class="br2">'+brandField+'<div class="qctrl"><button onclick="qB('+i+',-1)">−</button><span id="bq'+i+'">'+(b.qty||1)+'</span><button onclick="qB('+i+',1)">+</button></div></div>'+customPriceField+bottleOut+bottleTimes+'</div>';
   });
   var tickets=c.tickets||0;
   var pax=c.pax||0;
@@ -2037,10 +2045,49 @@ function saveNota(v){var t=getTableData(CT);t.nota=v;saveToFirebase();}
 function togReserva(){var t=getTableData(CT);t.reserva=!t.reserva;saveToFirebase();updateBtn(CT);renderSheet();}
 function addC(){var t=getT(CT),n=Math.max.apply(null,t.clients.map(function(c){return c.num;}))+1;t.clients.push(mkC(n));CC=t.clients.length-1;saveToFirebase();renderSheet();buildMap();}
 function askRemC(i){var t=getT(CT);showCov('Rimuovere cliente','Rimuovere il '+t.clients[i].num+'° cliente?',function(){t.clients.splice(i,1);if(CC>=t.clients.length)CC=t.clients.length-1;saveToFirebase();renderSheet();});}
-function updBSpirit(i,v){var c=getT(CT).clients[CC];c.bottles[i].spirit=v;c.bottles[i].brand='';c.bottles[i].delivered=false;c.bottles[i].qty_out=0;if(v!=='✏️ Personalizzata'){c.bottles[i].custom_price='';}else if(!c.bottles[i].inserted_at){c.bottles[i].inserted_at=Date.now();c.bottles[i].by=CURRENT_USER||'';}saveToFirebase();refTot();renderSheet();updateBtn(CT);}
+function updBSpirit(i,v){var c=getT(CT).clients[CC];c.bottles[i].spirit=v;c.bottles[i].brand='';c.bottles[i].delivered=false;c.bottles[i].qty_out=0;c.bottles[i].hold_at=null;c.bottles[i].hold_ms=0;if(v!=='✏️ Personalizzata'){c.bottles[i].custom_price='';}else if(!c.bottles[i].inserted_at){c.bottles[i].inserted_at=Date.now();c.bottles[i].by=CURRENT_USER||'';}saveToFirebase();refTot();renderSheet();updateBtn(CT);}
 function chgTick(d){var c=getT(CT).clients[CC];c.tickets=Math.max(0,(c.tickets||0)+d);var el=document.getElementById('tv-tick');if(el)el.textContent=c.tickets;saveToFirebase();updateBtn(CT);}
-function updB(i,f,v,reRender){if(f==='brand')window._lastTypeTs=Date.now();var c=getT(CT).clients[CC];c.bottles[i][f]=f==='qty'?Math.max(1,parseInt(v)||1):v;if(f==='brand'){c.bottles[i].delivered=false;c.bottles[i].qty_out=0;if(c.bottles[i].spirit!=='✏️ Personalizzata'&&!OPEN_PRICE_BRANDS[v])c.bottles[i].custom_price='';if(v&&!c.bottles[i].inserted_at){c.bottles[i].inserted_at=Date.now();c.bottles[i].by=CURRENT_USER||'';}}saveToFirebase();refTot();if(f==='brand'&&reRender)renderSheet();updateBtn(CT);}
+function updB(i,f,v,reRender){if(f==='brand')window._lastTypeTs=Date.now();var c=getT(CT).clients[CC];c.bottles[i][f]=f==='qty'?Math.max(1,parseInt(v)||1):v;if(f==='brand'){c.bottles[i].delivered=false;c.bottles[i].qty_out=0;c.bottles[i].hold_at=null;c.bottles[i].hold_ms=0;if(c.bottles[i].spirit!=='✏️ Personalizzata'&&!OPEN_PRICE_BRANDS[v])c.bottles[i].custom_price='';if(v&&!c.bottles[i].inserted_at){c.bottles[i].inserted_at=Date.now();c.bottles[i].by=CURRENT_USER||'';}}saveToFirebase();refTot();if(f==='brand'&&reRender)renderSheet();updateBtn(CT);}
 function setCustomPrice(i,val){window._lastTypeTs=Date.now();var c=getT(CT).clients[CC];if(!c.bottles[i])return;c.bottles[i].custom_price=(val===''||val===null)?'':Math.max(0,parseInt(val)||0);saveToFirebase();refTot();updateBtn(CT);}
+// ── IN ATTESA: il cliente chiede di aspettare. Il tempo di uscita si ferma e riparte con "Riprendi" o con l'uscita.
+function holdClose(b,now){
+  if(b && b.hold_at){ b.hold_ms=(parseInt(b.hold_ms)||0)+Math.max(0,(now||Date.now())-b.hold_at); b.hold_at=null; }
+}
+function togBottleHold(i){
+  var c=getT(CT).clients[CC]; var b=c.bottles[i]; if(!b||!isRealBottle(b)) return;
+  if(b.hold_at){ holdClose(b); }
+  else{
+    if(bottlePending(b)<=0) return;
+    b.hold_at=Date.now(); b.hold_by=CURRENT_USER||'';
+  }
+  saveToFirebase(); renderSheet(); updateBtn(CT); holdBannerUpdate();
+}
+function holdList(){
+  var out=[];
+  Object.keys(TD||{}).forEach(function(id){
+    var t=TD[id]; if(!t||!t.clients) return;
+    normalizeClients(t.clients).forEach(function(c){
+      expandBottles(c.bottles).forEach(function(b){
+        if(b && b.hold_at && isRealBottle(b) && bottlePending(b)>0) out.push({id:id,brand:b.brand||bottleLabel(b),since:b.hold_at,by:b.hold_by||''});
+      });
+    });
+  });
+  out.sort(function(a,b){return a.since-b.since;});
+  return out;
+}
+function holdBannerUpdate(){
+  var el=document.getElementById('holdBanner');
+  if(!el){ el=document.createElement('div'); el.id='holdBanner'; el.addEventListener('click',function(){ var l=holdList(); if(l.length && typeof openSheet==='function'){ try{ openSheet(l[0].id); }catch(e){} } }); document.body.appendChild(el); }
+  var l=holdList();
+  if(!l.length){ el.style.display='none'; return; }
+  var now=Date.now();
+  function mmss(ms){ var t=Math.max(0,Math.floor(ms/1000)); return Math.floor(t/60)+':'+String(t%60).padStart(2,'0'); }
+  var rows=l.slice(0,3).map(function(x){ return '\u23F8 Tavolo '+getLabel(x.id)+' \u00B7 '+x.brand+' \u00B7 '+mmss(now-x.since); }).join('<br>');
+  el.innerHTML='<div class="hb-t">\u23F8 Bottiglia in attesa'+(l.length>1?' ('+l.length+')':'')+'</div>'+rows+(l.length>3?'<br>+'+(l.length-3)+' altre':'');
+  el.style.display='block';
+}
+setInterval(function(){ try{ holdBannerUpdate(); }catch(e){} },1000);
+
 // Marca/desmarca garrafa como saída (entregue)
 function togBottleOut(i){
   var c=getT(CT).clients[CC];var b=c.bottles[i];if(!b)return;
@@ -2048,7 +2095,7 @@ function togBottleOut(i){
   var pend=bottlePending(b);
   if(pend>0){
     // Segna la bottiglia come uscita
-    b.qty_out=parseInt(b.qty)||0; b.delivered=true; b.out_at=Date.now(); b.out_by=CURRENT_USER||'';
+    var _now=Date.now(); holdClose(b,_now); b.qty_out=parseInt(b.qty)||0; b.delivered=true; b.out_at=_now; b.out_by=CURRENT_USER||'';
     // Archivia la mandata come fa la notifica (evadiComanda): soft nello
     // storico (softs_done) e contatore azzerato; extra e pack segnati usciti.
     // Così il tavolo non resta giallo per soft/extra non spuntati.
@@ -2902,7 +2949,7 @@ function generatePDF(ts){
         '<div class="kpi"><div class="kval">' + totalG + '</div><div class="klbl">Bottiglie</div></div>'+
         '<div class="kpi"><div class="kval">' + active.length + '</div><div class="klbl">Tavoli</div></div>'+
       '</div>'+
-      (dtN>0 ? '<div style="margin:-10px 0 18px;text-align:center;font-size:11px;font-weight:700;color:#6a5c46;">\u23F1 Tempo medio uscita bottiglie: <b style="color:#9a7820;">'+fmtExitMin(dtS,dtN)+'</b> <span style="opacity:.7;">(su '+dtN+' bottiglie)</span></div>' : '')+
+      (dtN>0 ? '<div style="margin:-10px 0 18px;text-align:center;font-size:11px;font-weight:700;color:#6a5c46;">\u23F1 Tempo medio uscita bottiglie: <b style="color:#9a7820;">'+fmtExitMin(dtS,dtN)+'</b> <span style="opacity:.7;">(su '+dtN+' bottiglie; oltre 15 min contati 4,5 min)</span></div>' : '')+
       '<div class="sec"><div class="sec-lbl">Dettaglio per tavolo</div>'+
         '<table><thead><tr><th>Tavolo</th><th class="rnum">Valore</th><th class="rnum">Bottiglie</th></tr></thead>'+
         '<tbody>' + rows + '</tbody></table></div>'+
@@ -3034,6 +3081,7 @@ function isFriSatSun(d){ var w=d.getDay(); return w===5||w===6||w===0; }
 // Tempo di uscita di una bottiglia (ms) = uscita - inserimento; 0 se manca uno dei due orari
 // Bottiglie che si prendono dal DEPOSITO (2 piani sopra): il tempo di uscita parte 4 minuti dopo l'inserimento.
 var DEPOT_DELAY_MS = 4*60000;
+var EXIT_CAP_MS = 15*60000, EXIT_CAP_VALUE = 270000; // oltre 15 min -> 4,5 min
 var DEPOT_BRANDS = {};
 ["Jack Daniel's","The Glenlivet 12yo","The Glenlivet 15yo","The Glenlivet 18yo","Jägermeister 70cl","Don Julio 1942",
  "Clase Azul Plata","Clase Azul Reposado","Clase Azul Añejo","Clase Azul Ultra Premium",
@@ -3049,8 +3097,11 @@ var DEPOT_BRANDS = {};
 // null = mancano gli orari; altrimenti ms (per le bottiglie del deposito meno 4 min, minimo 0)
 function bottleExitMs(b){
   if(!(b && b.inserted_at && b.out_at && b.out_at>b.inserted_at)) return null;
-  var d = b.out_at - b.inserted_at;
+  var d = b.out_at - b.inserted_at - (parseInt(b.hold_ms)||0); // il tempo IN ATTESA non conta
+  if(d < 0) d = 0;
   if(b.brand && DEPOT_BRANDS[b.brand]) d = Math.max(0, d - DEPOT_DELAY_MS);
+  // Oltre 15 min = la bottiglia era pronta e il cliente l'ha chiesta piu tardi: conta 4,5 min
+  if(d > EXIT_CAP_MS) d = EXIT_CAP_VALUE;
   return d;
 }
 // Media in testo ('34 min' oppure '1h 35'), '' se non ci sono dati
@@ -3224,7 +3275,7 @@ function generateOperatorPDF(sel){
     '<table width="100%" style="margin-bottom:16px;border-bottom:3px solid #1a1510;padding-bottom:12px;"><tr>'+
     '<td><div style="font-size:10px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:#6a5c46;">Classifica uscite</div><div style="font-size:26px;font-weight:300;font-style:italic;">Terrazza <b style="font-weight:900;font-style:normal;">21</b></div></td>'+
     '<td style="text-align:right;vertical-align:bottom;"><div style="font-size:21px;font-weight:800;color:#9a7820;">'+label+'</div><div style="font-size:10px;color:#8c7d6a;">'+items.length+' serate · generato '+new Date().toLocaleDateString("it-IT")+'</div></td></tr></table>'+
-    '<div style="font-size:11px;color:#5c5244;margin-bottom:14px;">Chi ha segnato l’uscita delle bottiglie (non chi le ha inserite). Tempo = mediana dall’inserimento all’uscita (4 min di scarto per le bottiglie del deposito; PR escluse). Dati registrati dal '+(since||'\u2014')+'; prima ripartizione indicativa.</div>'+
+    '<div style="font-size:11px;color:#5c5244;margin-bottom:14px;">Chi ha segnato l’uscita delle bottiglie (non chi le ha inserite). Tempo = mediana dall’inserimento all’uscita (4 min di scarto per le bottiglie del deposito; oltre 15 min contati 4,5 min perché richieste dopo dal cliente; PR escluse). Dati registrati dal '+(since||'\u2014')+'; prima ripartizione indicativa.</div>'+
     opTableHtml(ops)+
     '<div style="margin-top:20px;padding-top:10px;border-top:2px solid #cec8be;display:flex;justify-content:space-between;font-size:9px;color:#8c7d6a;"><span>Terrazza Duomo 21 · Milano</span><span style="font-weight:700;">'+label+' · '+totB+' bottiglie'+(totPR?' (+'+totPR+' PR)':'')+'</span></div></body></html>';
   showPdfOverlay(html);
@@ -3285,7 +3336,7 @@ function renderOpView(){
     '<div style="display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;">'+opChip('data-p','all','Tutti',_opP==='all')+ops.map(function(o){return opChip('data-p',o.name,o.name,_opP===o.name);}).join('')+'</div>'+
     '<div style="font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:4px;">Periodo</div>'+
     '<div style="display:flex;gap:6px;overflow-x:auto;padding:2px 0 12px;">'+opChip('data-s','all','Tutto',_opSel==='all')+opMonthKeys().map(function(k){return opChip('data-s',k,opLabelFor(k).slice(0,3)+' '+k.slice(2,4),_opSel===k);}).join('')+'</div>';
-  var note='<div style="font-size:9px;color:var(--muted);margin:10px 0 4px;">Chi ha segnato l’uscita (non chi ha inserito). ⏱ = tempo mediano. Dati registrati dal '+(opSinceLabel(_opItems)||'—')+'; prima ripartizione indicativa.</div>';
+  var note='<div style="font-size:9px;color:var(--muted);margin:10px 0 4px;">Chi ha segnato l’uscita (non chi ha inserito). ⏱ = tempo mediano (oltre 15 min contati 4,5 min: bottiglia pronta, richiesta dopo dal cliente). Dati registrati dal '+(opSinceLabel(_opItems)||'—')+'; prima ripartizione indicativa.</div>';
   if(_opP==='all'){
     var head='<div style="display:flex;align-items:center;gap:6px;padding:4px 2px 6px;font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);"><div style="width:24px;"></div><div style="flex:1;">Nome</div><div style="width:46px;'+col+'">Serate</div><div style="width:58px;'+col+'">Bottiglie</div><div style="width:58px;'+col+'">⏱ Mediana</div></div>';
     var medals=['\u{1F947}','\u{1F948}','\u{1F949}'];
@@ -3349,7 +3400,7 @@ function generateOpPersonPDF(name,sel){
     '<table width="100%" style="margin-bottom:16px;border-bottom:3px solid #1a1510;padding-bottom:12px;"><tr><td><div style="font-size:10px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:#6a5c46;">Uscite personali</div><div style="font-size:26px;font-weight:300;font-style:italic;">Terrazza <b style="font-weight:900;font-style:normal;">21</b></div></td>'+
     '<td style="text-align:right;vertical-align:bottom;"><div style="font-size:23px;font-weight:800;color:#9a7820;">'+name+'</div><div style="font-size:10px;color:#8c7d6a;">'+label+' · generato '+new Date().toLocaleDateString("it-IT")+'</div></td></tr></table>'+
     '<table width="100%" style="margin-bottom:6px;border-collapse:separate;border-spacing:7px;"><tr>'+tile(o.nNights,'Serate')+tile(o.bottles,'Bottiglie',true)+tile(o.nNights?(Math.round(o.bottles/o.nNights*10)/10).toString().replace('.',','):'0','Bott./serata')+tile(o.dtN?fmtMedMin(o.med):'—','⏱ Mediana')+'</tr></table>'+
-    '<div style="font-size:11px;color:#5c5244;margin:0 0 16px;">Chi ha segnato l’uscita (non chi ha inserito).'+(o.pr?' In offerta (PR): '+o.pr+' bottiglie, escluse dai tempi.':'')+' Tempo = mediana dall’inserimento all’uscita (4 min di scarto per le bottiglie del deposito). Dati registrati dal '+(opSinceLabel(items)||'—')+'; prima ripartizione indicativa.</div>'+
+    '<div style="font-size:11px;color:#5c5244;margin:0 0 16px;">Chi ha segnato l’uscita (non chi ha inserito).'+(o.pr?' In offerta (PR): '+o.pr+' bottiglie, escluse dai tempi.':'')+' Tempo = mediana dall’inserimento all’uscita (4 min di scarto per le bottiglie del deposito; oltre 15 min contati 4,5 min perché richieste dopo dal cliente). Dati registrati dal '+(opSinceLabel(items)||'—')+'; prima ripartizione indicativa.</div>'+
     (monthRows?'<div style="margin-bottom:18px;"><div class="pb">Per mese</div><table width="100%" style="border-collapse:collapse;"><thead><tr style="background:#1a1510;"><th style="'+th+'text-align:left;">Mese</th><th style="'+th+'text-align:center;">Serate</th><th style="'+th+'text-align:center;">Bottiglie</th><th style="'+th+'text-align:center;">⏱ Mediana</th></tr></thead><tbody>'+monthRows+'</tbody></table></div>':'')+
     (nightRows?'<div style="margin-bottom:18px;"><div class="pb">Serata per serata</div><table width="100%" style="border-collapse:collapse;"><thead><tr style="background:#1a1510;"><th style="'+th+'text-align:left;">Data</th><th style="'+th+'text-align:center;">Bottiglie</th><th style="'+th+'text-align:center;">⏱ Mediana</th></tr></thead><tbody>'+nightRows+'</tbody></table></div>':'')+
     '<div style="margin-top:20px;padding-top:10px;border-top:2px solid #cec8be;display:flex;justify-content:space-between;font-size:9px;color:#8c7d6a;"><span>Terrazza Duomo 21 · Milano</span><span style="font-weight:700;">'+name+' · '+label+' · '+o.bottles+' bottiglie</span></div></body></html>';
@@ -4192,7 +4243,7 @@ function buildComandaItems(id){
     totPaxAll+=parseInt(c.pax)||0;
     var _paxBefore=bottleLines.length+softLines.length+extraLines.length;
     expandBottles(c.bottles).forEach(function(b){
-      var bp=bottlePending(b); if(bp>0) bottleLines.push({q:bp, n:(b.brand||bottleLabel(b))});
+      var bp=bottlePending(b); if(bp>0 && !b.hold_at) bottleLines.push({q:bp, n:(b.brand||bottleLabel(b))}); // in attesa: non esce ancora
     });
     // Pack birra (Corona/Bud) come bottiglie: pending = pack - usciti
     var corPend=(c.corona_pack||0)-(c.corona_out||0);
@@ -4405,7 +4456,7 @@ function evadiComanda(key, tavolo){
           if(!c) return;
           // Bottiglie
           var bl=Array.isArray(c.bottles)?c.bottles:(c.bottles?Object.keys(c.bottles).map(function(x){return c.bottles[x];}):[]);
-          bl.forEach(function(b){ if(isRealBottle(b)&&b.delivered!==undefined){ b.qty_out=parseInt(b.qty)||0; b.delivered=true; if(!b.out_at){b.out_at=Date.now(); b.out_by=CURRENT_USER||'';} } });
+          bl.forEach(function(b){ if(isRealBottle(b)&&b.delivered!==undefined&&!b.hold_at){ b.qty_out=parseInt(b.qty)||0; b.delivered=true; if(!b.out_at){b.out_at=Date.now(); b.out_by=CURRENT_USER||'';} } });
           c.bottles=bl;
           // Soft: ARCHIVIA la mandata — i soft di questa bottiglia vanno nello
           // storico (softs_done, contano nei report) e il contatore si azzera,
@@ -4569,7 +4620,7 @@ function generateMonthlyPDF(monthKey){
         '<td style="background:#f5f2ec;border:2px solid #cec8be;border-radius:8px;padding:13px;text-align:center;width:33%;"><div style="font-size:23px;font-weight:900;">'+totalBot+'</div><div style="font-size:8px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:#8c7d6a;margin-top:3px;">Bottiglie</div></td>'+
         '<td style="background:#f5f2ec;border:2px solid #cec8be;border-radius:8px;padding:13px;text-align:center;width:33%;"><div style="font-size:18px;font-weight:900;">'+fmtEur(avgT)+'</div><div style="font-size:8px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:#8c7d6a;margin-top:3px;">Media/serata</div></td>'+
       '</tr></table>'+
-      (dtN>0?'<div style="margin:-10px 0 18px;text-align:center;font-size:11px;font-weight:700;color:#6a5c46;">\u23F1 Tempo medio uscita bottiglie: <b style="color:#9a7820;">'+fmtExitMin(dtS,dtN)+'</b> <span style="opacity:.7;">(su '+dtN+' bottiglie)</span></div>':'')+
+      (dtN>0?'<div style="margin:-10px 0 18px;text-align:center;font-size:11px;font-weight:700;color:#6a5c46;">\u23F1 Tempo medio uscita bottiglie: <b style="color:#9a7820;">'+fmtExitMin(dtS,dtN)+'</b> <span style="opacity:.7;">(su '+dtN+' bottiglie; oltre 15 min contati 4,5 min)</span></div>':'')+
       '<div style="margin-bottom:18px;"><div class="pb">\u{1F3C6} Bottiglie pi\u00F9 vendute (classifica)</div><table width="100%" style="border-collapse:collapse;">'+(brandRows||'<tr><td style="padding:10px;color:#8c7d6a;">Nessun dato</td></tr>')+'</table></div>'+
       '<div style="margin-bottom:18px;"><div class="pb">Per categoria</div><table width="100%" style="border-collapse:collapse;">'+(catRows||'')+'</table></div>'+
       '<div style="margin-bottom:18px;"><div class="pb">\u{1F3C5} Uscite per persona</div>'+opTableHtml(aggregateOperators(items))+'</div>'+
