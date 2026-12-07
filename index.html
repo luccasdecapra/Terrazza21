@@ -716,7 +716,7 @@ select:focus,input:focus{border-color:var(--gold2);}
       </div>
 
       <div style="margin-top:16px;">
-        <button id="yrBtn" onclick="openYearReport()" style="display:none;width:100%;margin-bottom:10px;padding:13px 14px;background:linear-gradient(135deg,#c9a940,#9a7820);color:#1a1510;border:none;border-radius:12px;font-size:13px;font-weight:900;letter-spacing:.05em;cursor:pointer;align-items:center;justify-content:center;gap:8px;">📊 Relatório 2026 🔒</button>
+        <button id="yrBtn" onclick="openYearReport()" style="display:none;width:100%;margin-bottom:10px;padding:13px 14px;background:linear-gradient(135deg,#c9a940,#9a7820);color:#1a1510;border:none;border-radius:12px;font-size:13px;font-weight:900;letter-spacing:.05em;cursor:pointer;align-items:center;justify-content:center;gap:8px;">📊 Rapporto 2026 🔒</button>
         <button onclick="openOpReport()" style="width:100%;margin-bottom:12px;padding:13px 14px;background:var(--dark);color:var(--gold2);border:1.5px solid var(--gold2);border-radius:12px;font-size:13px;font-weight:800;letter-spacing:.04em;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">🏅 Uscite personali <span style="font-size:10px;font-weight:600;opacity:.75;">chi ha fatto uscire le bottiglie</span></button>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
           <div class="sec-lbl" style="margin:0;">Storico Turni</div>
@@ -1086,7 +1086,7 @@ var LABELS={Q1:'1 · 5°P', Q2:'2 · 5°P', Q3:'3 · 5°P', Q4:'4 · 5°P', Q5:'
 var ALL_IDS=['D1','D2','D3','D4','D5','10','9','8','7','6','5','4','2','10A','9A','8A','7A','6A','5A','4A','1','J','G7','G6','G5','G3G4','G1G2','L1S','L1D','L2S','L2D','E7','E8','E3','E4','51','52','53','54','55','56','T1','T3','T4','81','82','83',
   'Q1','Q2','Q3','Q4','Q5','Q6','Q7','Q8','Q9','Q10','Q11','Q12','Q13'];
 
-var APP_VERSION='07.12.26-31';
+var APP_VERSION='07.12.26-33';
 var TD={},CT=null,CC=0,CCB=null;
 
 var db = null;
@@ -3444,51 +3444,48 @@ function openYearReport(){
   g.innerHTML=
     '<div style="width:100%;max-width:340px;background:#1a1510;border:1.5px solid #c9a940;border-radius:16px;padding:22px 20px;text-align:center;color:#f3ead2;">'+
       '<div style="font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#c9a940;font-weight:800;">Terrazza 21</div>'+
-      '<div style="font-size:24px;font-style:italic;font-weight:300;margin:4px 0 14px;">Relatório <b style="font-style:normal;font-weight:900;color:#c9a940;">2026</b></div>'+
-      '<input id="yrPw" type="password" inputmode="numeric" autocomplete="off" placeholder="Senha" style="width:100%;padding:13px;border-radius:10px;border:1px solid #5c4a1a;background:#0f0c08;color:#fff;font-size:20px;text-align:center;letter-spacing:.3em;box-sizing:border-box;">'+
+      '<div style="font-size:24px;font-style:italic;font-weight:300;margin:4px 0 14px;">Rapporto <b style="font-style:normal;font-weight:900;color:#c9a940;">2026</b></div>'+
+      '<input id="yrPw" type="password" inputmode="numeric" autocomplete="off" placeholder="Password" style="width:100%;padding:13px;border-radius:10px;border:1px solid #5c4a1a;background:#0f0c08;color:#fff;font-size:20px;text-align:center;letter-spacing:.3em;box-sizing:border-box;">'+
       '<div id="yrMsg" style="min-height:18px;margin:8px 0;font-size:12px;font-weight:700;"></div>'+
-      '<div style="display:flex;gap:8px;">'+
-        '<button onclick="yrGo(\'pt\')" style="flex:1;padding:12px 6px;background:#c9a940;color:#1a1510;border:none;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;">Gerar em Português</button>'+
-        '<button onclick="yrGo(\'it\')" style="flex:1;padding:12px 6px;background:transparent;color:#c9a940;border:1.5px solid #c9a940;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;">Genera in Italiano</button>'+
-      '</div>'+
-      '<button onclick="yrGo(\'costs\')" style="width:100%;margin-top:10px;padding:11px;background:transparent;color:#c9a940;border:1.5px solid #5c4a1a;border-radius:10px;font-size:12px;font-weight:800;cursor:pointer;">\uD83D\uDCB6 Custos das garrafas (fotos \u00B7 margem)</button>'+
-      '<button onclick="yrGo(\'fix\')" style="width:100%;margin-top:8px;padding:10px;background:transparent;color:#8c7d6a;border:1px dashed #5c4a1a;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer;">Aplicar corre\u00E7\u00F5es do hist\u00F3rico (uma vez)</button>'+
-      '<button onclick="closeYearGate()" style="margin-top:12px;background:none;border:none;color:#8c7d6a;font-size:12px;cursor:pointer;">Cancelar</button>'+
+      '<button onclick="yrGo(\'it\')" style="width:100%;padding:13px 6px;background:#c9a940;color:#1a1510;border:none;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer;">Genera il rapporto</button>'+
+      '<button onclick="yrGo(\'costs\')" style="width:100%;margin-top:10px;padding:11px;background:transparent;color:#c9a940;border:1.5px solid #5c4a1a;border-radius:10px;font-size:12px;font-weight:800;cursor:pointer;">\uD83D\uDCB6 Costi delle bottiglie (foto \u00B7 margine)</button>'+
+      '<button onclick="yrGo(\'fix\')" style="width:100%;margin-top:8px;padding:10px;background:transparent;color:#8c7d6a;border:1px dashed #5c4a1a;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer;">Applica correzioni dello storico (una tantum)</button>'+
+      '<button onclick="closeYearGate()" style="margin-top:12px;background:none;border:none;color:#8c7d6a;font-size:12px;cursor:pointer;">Annulla</button>'+
     '</div>';
   document.body.appendChild(g);
   var pw=document.getElementById('yrPw');
-  if(pw){ pw.addEventListener('keydown',function(e){ if(e.key==='Enter') yrGo('pt'); }); setTimeout(function(){ try{ pw.focus(); }catch(e){} },150); }
+  if(pw){ pw.addEventListener('keydown',function(e){ if(e.key==='Enter') yrGo('it'); }); setTimeout(function(){ try{ pw.focus(); }catch(e){} },150); }
 }
 function yrGo(lang){
   var now=Date.now(), lock=0, fails=0;
   try{ lock=parseInt(localStorage.getItem('td21_yr_lock')||'0')||0; fails=parseInt(localStorage.getItem('td21_yr_fail')||'0')||0; }catch(e){}
-  if(lock>now){ yrMsg('Bloqueado. Tente em '+Math.ceil((lock-now)/60000)+' min.'); return; }
+  if(lock>now){ yrMsg('Bloccato. Riprova tra '+Math.ceil((lock-now)/60000)+' min.'); return; }
   var pw=document.getElementById('yrPw'); var val=pw?String(pw.value||''):'';
-  if(!val){ yrMsg('Digite a senha.'); return; }
-  if(!(window.crypto&&crypto.subtle)){ yrMsg('Abra o app pelo endereço https.'); return; }
+  if(!val){ yrMsg('Inserisci la password.'); return; }
+  if(!(window.crypto&&crypto.subtle)){ yrMsg('Apri l’app tramite indirizzo https.'); return; }
   yrSha(YR_SALT+val).then(function(h){
     if(h!==YR_HASH){
       fails++;
       try{ localStorage.setItem('td21_yr_fail',String(fails)); if(fails>=5){ localStorage.setItem('td21_yr_lock',String(Date.now()+5*60000)); localStorage.setItem('td21_yr_fail','0'); } }catch(e){}
-      yrMsg(fails>=5?'Muitas tentativas. Bloqueado por 5 min.':'Senha incorreta.');
+      yrMsg(fails>=5?'Troppi tentativi. Bloccato per 5 min.':'Password errata.');
       if(pw) pw.value='';
       return;
     }
     try{ localStorage.setItem('td21_yr_fail','0'); }catch(e){}
     if(lang==='fix'){ yrApplyFixes(); return; }
     if(lang==='costs'){ yrOpenCosts(); return; }
-    yrMsg(lang==='it'?'Generazione in corso...':'Gerando o relatório...',true);
+    yrMsg('Generazione in corso...',true);
     yrLoadAndShow(lang);
-  }).catch(function(){ yrMsg('Erro ao verificar a senha.'); });
+  }).catch(function(){ yrMsg('Errore nella verifica della password.'); });
 }
 function yrLoadAndShow(lang){
-  if(!dbStorico){ yrMsg('Firebase não está pronto.'); return; }
+  if(!dbStorico){ yrMsg('Firebase non pronto.'); return; }
   dbStorico.orderByChild('ts').once('value',function(snap){
     var all=[], seen={};
     snap.forEach(function(ch){ var v=ch.val(); if(v&&v.ts&&!seen[v.ts]){seen[v.ts]=1; all.push(v);} });
     var R;
-    try{ R=yrCompute(all); }catch(e){ console.error(e); yrMsg('Erro nos cálculos: '+e.message); return; }
-    if(!R){ yrMsg('Nenhuma serata de 2026 encontrada.'); return; }
+    try{ R=yrCompute(all); }catch(e){ console.error(e); yrMsg('Errore nei calcoli: '+e.message); return; }
+    if(!R){ yrMsg('Nessuna serata del 2026 trovata.'); return; }
     yrPrep(function(){ closeYearGate(); showPdfOverlay(yrHtml(R,lang)); });
   });
 }
@@ -3685,13 +3682,13 @@ function yrPrep(cb){ yrLoadCosts(function(){ wlLoadFiles(cb); }); }
 
 var _yrCostAll=null;
 function yrOpenCosts(){
-  if(!dbStorico){ yrMsg('Firebase não está pronto.'); return; }
-  yrMsg('Carregando garrafas...',true);
+  if(!dbStorico){ yrMsg('Firebase non pronto.'); return; }
+  yrMsg('Caricamento bottiglie...',true);
   dbStorico.orderByChild('ts').once('value',function(snap){
     var all=[], seen={};
     snap.forEach(function(ch){ var v=ch.val(); if(v&&v.ts&&!seen[v.ts]){seen[v.ts]=1; all.push(v);} });
-    var R; try{ R=yrCompute(all); }catch(e){ yrMsg('Erro: '+e.message); return; }
-    if(!R){ yrMsg('Nenhuma serata de 2026.'); return; }
+    var R; try{ R=yrCompute(all); }catch(e){ yrMsg('Errore: '+e.message); return; }
+    if(!R){ yrMsg('Nessuna serata del 2026.'); return; }
     yrPrep(function(){ closeYearGate(); yrCostEditor(R); });
   });
 }
@@ -3703,11 +3700,11 @@ function yrCostEditor(R){
   m.style.cssText='position:fixed;inset:0;z-index:9650;background:#12100c;color:#f3ead2;display:flex;flex-direction:column;';
   var h='<div style="padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 8px;border-bottom:1px solid #3a2f14;">'+
     '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">'+
-      '<div><div style="font-size:10px;letter-spacing:.2em;color:#c9a940;font-weight:800;text-transform:uppercase;">Relatório 2026</div>'+
-      '<div style="font-size:18px;font-weight:800;">💶 Custo das garrafas</div></div>'+
-      '<button onclick="document.getElementById(\'yrCost\').remove()" style="background:none;border:1px solid #5c4a1a;color:#c9a940;border-radius:8px;padding:7px 12px;font-size:13px;font-weight:700;">Fechar</button></div>'+
-    '<div style="font-size:11px;color:#a89a7c;margin:6px 0 8px;line-height:1.4;">Quanto pagamos por <b>1 garrafa</b> (€). O preço de venda é a média real vendida em 2026. Deixe vazio o que ainda não souber.</div>'+
-    '<input id="yrCostQ" placeholder="Buscar garrafa..." style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid #5c4a1a;background:#0f0c08;color:#fff;font-size:15px;">'+
+      '<div><div style="font-size:10px;letter-spacing:.2em;color:#c9a940;font-weight:800;text-transform:uppercase;">Rapporto 2026</div>'+
+      '<div style="font-size:18px;font-weight:800;">💶 Costo delle bottiglie</div></div>'+
+      '<button onclick="document.getElementById(\'yrCost\').remove()" style="background:none;border:1px solid #5c4a1a;color:#c9a940;border-radius:8px;padding:7px 12px;font-size:13px;font-weight:700;">Chiudi</button></div>'+
+    '<div style="font-size:11px;color:#a89a7c;margin:6px 0 8px;line-height:1.4;">Quanto paghiamo per <b>1 bottiglia</b> (€). Il prezzo di vendita è la media reale venduta nel 2026. Lascia vuoto ciò che ancora non sai.</div>'+
+    '<input id="yrCostQ" placeholder="Cerca bottiglia..." style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid #5c4a1a;background:#0f0c08;color:#fff;font-size:15px;">'+
     '<div id="yrCostCnt" style="font-size:11px;color:#c9a940;margin-top:6px;font-weight:700;"></div></div>'+
     '<div id="yrCostList" style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px 10px;">';
   rows.forEach(function(b,i){
@@ -3715,13 +3712,13 @@ function yrCostEditor(R){
     h+='<div class="yrcr" data-n="'+yrEsc(b.n.toLowerCase())+'" style="display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid #2a2314;">'+
       '<div style="width:46px;flex:none;background:#fff;border-radius:6px;padding:3px 0;">'+wlImgTag(b.n,50)+'</div>'+
       '<div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:800;line-height:1.2;">'+yrEsc(b.n)+'</div>'+
-      '<div style="font-size:11px;color:#a89a7c;margin-top:2px;">'+b.q+' un. · venda € '+Math.round(b.p)+'</div>'+
+      '<div style="font-size:11px;color:#a89a7c;margin-top:2px;">'+b.q+' pz. · vendita € '+Math.round(b.p)+'</div>'+
       '<div id="yrcm'+i+'" style="font-size:11px;font-weight:700;margin-top:1px;"></div></div>'+
       '<div style="flex:none;display:flex;align-items:center;gap:4px;"><span style="color:#c9a940;font-weight:800;">€</span>'+
-      '<input class="yrci" data-i="'+i+'" data-k="'+yrEsc(yrCk(b.n))+'" data-p="'+b.p+'" inputmode="decimal" value="'+(c===null?'':c)+'" placeholder="custo" style="width:78px;padding:9px 8px;border-radius:8px;border:1px solid #5c4a1a;background:#0f0c08;color:#fff;font-size:16px;text-align:right;"></div></div>';
+      '<input class="yrci" data-i="'+i+'" data-k="'+yrEsc(yrCk(b.n))+'" data-p="'+b.p+'" inputmode="decimal" value="'+(c===null?'':c)+'" placeholder="costo" style="width:78px;padding:9px 8px;border-radius:8px;border:1px solid #5c4a1a;background:#0f0c08;color:#fff;font-size:16px;text-align:right;"></div></div>';
   });
   h+='</div><div style="padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 10px);border-top:1px solid #3a2f14;display:flex;gap:8px;">'+
-    '<button id="yrCostSave" style="flex:1;padding:13px;background:#c9a940;color:#1a1510;border:none;border-radius:10px;font-size:15px;font-weight:900;">Salvar custos</button></div>';
+    '<button id="yrCostSave" style="flex:1;padding:13px;background:#c9a940;color:#1a1510;border:none;border-radius:10px;font-size:15px;font-weight:900;">Salva costi</button></div>';
   m.innerHTML=h; document.body.appendChild(m);
   function upd(inp){
     var i=inp.getAttribute('data-i'), p=parseFloat(inp.getAttribute('data-p'))||0;
@@ -3729,11 +3726,11 @@ function yrCostEditor(R){
     if(!el) return;
     if(isNaN(c)){ el.textContent=''; return; }
     var mg=p-c; el.style.color=mg>=0?'#6fcf7a':'#ff8a80';
-    el.textContent='margem € '+Math.round(mg)+' ('+(p>0?Math.round(mg/p*100):0)+'%)';
+    el.textContent='margine € '+Math.round(mg)+' ('+(p>0?Math.round(mg/p*100):0)+'%)';
   }
   function cnt(){
     var n=0,t=0; Array.prototype.forEach.call(m.querySelectorAll('.yrci'),function(x){ t++; if(!isNaN(parseFloat(String(x.value).replace(',','.')))) n++; });
-    document.getElementById('yrCostCnt').textContent=n+' de '+t+' com custo informado';
+    document.getElementById('yrCostCnt').textContent=n+' su '+t+' con costo inserito';
   }
   Array.prototype.forEach.call(m.querySelectorAll('.yrci'),function(x){ upd(x); x.addEventListener('input',function(){ upd(x); cnt(); }); });
   cnt();
@@ -3749,12 +3746,12 @@ function yrCostEditor(R){
       else { if(YR_COSTS[k]!==c) upd2[k]=c; }
     });
     var keys=Object.keys(upd2);
-    if(!keys.length){ document.getElementById('yrCostCnt').textContent='Nada para salvar.'; return; }
-    var btn=this; btn.disabled=true; btn.textContent='Salvando...';
+    if(!keys.length){ document.getElementById('yrCostCnt').textContent='Niente da salvare.'; return; }
+    var btn=this; btn.disabled=true; btn.textContent='Salvataggio...';
     firebase.database().ref('meta/costs').update(upd2).then(function(){
       keys.forEach(function(k){ if(upd2[k]===null) delete YR_COSTS[k]; else YR_COSTS[k]=upd2[k]; });
-      btn.disabled=false; btn.textContent='✅ Salvo ('+keys.length+')'; setTimeout(function(){ btn.textContent='Salvar custos'; },1800); cnt();
-    }).catch(function(e){ btn.disabled=false; btn.textContent='Erro ao salvar'; });
+      btn.disabled=false; btn.textContent='✅ Salvato ('+keys.length+')'; setTimeout(function(){ btn.textContent='Salva costi'; },1800); cnt();
+    }).catch(function(e){ btn.disabled=false; btn.textContent='Errore nel salvataggio'; });
   };
 }
 
@@ -3888,12 +3885,12 @@ function yrFixEntry(e,fixes,log){
   return changed;
 }
 function yrApplyFixes(){
-  if(!dbStorico){ yrMsg('Firebase não está pronto.'); return; }
-  if(!window.confirm('Aplicar '+YR_FIXES.length+' correções no histórico (preços, ofertas e uma garrafa não vendida)?\nOs dados originais ficam guardados em backup.')){ yrMsg(''); return; }
+  if(!dbStorico){ yrMsg('Firebase non pronto.'); return; }
+  if(!window.confirm('Applicare '+YR_FIXES.length+' correzioni allo storico (prezzi, omaggi e una bottiglia non venduta)?\nI dati originali restano salvati in backup.')){ yrMsg(''); return; }
   var byKey={}; YR_FIXES.forEach(function(f){ (byKey[f.k]=byKey[f.k]||[]).push(f); });
   var keys=Object.keys(byKey), log={ok:0,done:0,miss:0}, pending=keys.length;
-  yrMsg('Aplicando...',true);
-  function fin(){ if(--pending>0) return; yrMsg('Feito: '+log.ok+' correções, '+log.done+' já estavam feitas, '+log.miss+' não encontradas.',log.miss===0); }
+  yrMsg('Applicazione in corso...',true);
+  function fin(){ if(--pending>0) return; yrMsg('Fatto: '+log.ok+' correzioni, '+log.done+' già fatte, '+log.miss+' non trovate.',log.miss===0); }
   keys.forEach(function(k){
     dbStorico.child(k).once('value',function(snap){
       var orig=snap.val(); if(!orig){ log.miss+=byKey[k].length; fin(); return; }
