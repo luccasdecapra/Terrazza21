@@ -1054,7 +1054,7 @@ var LABELS={Q1:'1 · 5°P', Q2:'2 · 5°P', Q3:'3 · 5°P', Q4:'4 · 5°P', Q5:'
 var ALL_IDS=['D1','D2','D3','D4','D5','10','9','8','7','6','5','4','2','10A','9A','8A','7A','6A','5A','4A','1','J','G7','G6','G5','G3G4','G1G2','L1S','L1D','L2S','L2D','E7','E8','E3','E4','51','52','53','54','55','56','T1','T3','T4','81','82','83',
   'Q1','Q2','Q3','Q4','Q5','Q6','Q7','Q8','Q9','Q10','Q11','Q12','Q13'];
 
-var APP_VERSION='06.12.26-2';
+var APP_VERSION='07.12.26-1';
 var TD={},CT=null,CC=0,CCB=null;
 
 var db = null;
@@ -1272,6 +1272,19 @@ function saveStorico(snapshot) {
   if (h < 18) {
     refDate.setDate(refDate.getDate() - 1);
   }
+  // Se le bottiglie hanno l'orario di inserimento, la serata è quella della PRIMA bottiglia
+  // inserita, NON l'ora in cui si preme "chiusura": così una chiusura tardiva (es. il giorno
+  // dopo, dopo le 18) finisce nella serata giusta e non sovrascrive quella successiva.
+  try{
+    var _firstIns = 0;
+    Object.keys(snapshot).forEach(function(k){
+      var t = snapshot[k]; if(!t || !t.clients) return;
+      normalizeClients(t.clients).forEach(function(c){
+        (c.bottles||[]).forEach(function(b){ var ia = b && b.inserted_at; if(ia && (!_firstIns || ia < _firstIns)) _firstIns = ia; });
+      });
+    });
+    if(_firstIns){ refDate = new Date(_firstIns - 6*3600*1000); }
+  }catch(e){ console.warn('night from insert time', e); }
   var dateStr = days[refDate.getDay()] + ' ' + refDate.getDate() + ' ' + months[refDate.getMonth()] + ' ' + refDate.getFullYear();
   // ts ancorato al giorno di riferimento (mantiene l'ora reale di chiusura)
   ts = refDate.getTime();
@@ -1322,19 +1335,36 @@ function saveStorico(snapshot) {
   };
 
   if(!dbStorico){ console.warn('dbStorico not ready'); return; }
-  dbStorico.child(String(nightTs)).set(entry).then(function(){
-    // Pulizia: rimuove eventuali vecchi turni della STESSA serata salvati
-    // con chiavi diverse (residui del vecchio sistema)
-    dbStorico.once('value', function(snap){
-      snap.forEach(function(ch){
-        var v = ch.val();
-        if (!v || ch.key === String(nightTs)) return;
-        if (String(v.date || '') === dateStr) {
-          dbStorico.child(ch.key).remove().catch(function(){});
-        }
+  var _nightKey = String(nightTs);
+  var _saved = false;
+  function _doSet(){
+    if(_saved) return; _saved = true;
+    dbStorico.child(_nightKey).set(entry).then(function(){
+      // Pulizia: rimuove eventuali vecchi turni della STESSA serata salvati
+      // con chiavi diverse (residui del vecchio sistema)
+      dbStorico.once('value', function(snap){
+        snap.forEach(function(ch){
+          var v = ch.val();
+          if (!v || ch.key === _nightKey) return;
+          if (String(v.date || '') === dateStr) {
+            dbStorico.child(ch.key).remove().catch(function(){});
+          }
+        });
       });
-    });
-  }).catch(function(e) { console.warn('Storico save error:', e); });
+    }).catch(function(e) { console.warn('Storico save error:', e); });
+  }
+  // Rete di sicurezza: se esiste già una serata con questa chiave e il contenuto cambia,
+  // la copia precedente viene conservata in 'storico_prev' (non appare nelle liste) PRIMA di sovrascrivere.
+  dbStorico.child(_nightKey).once('value', function(ex){
+    try{
+      var old = ex.val();
+      if(old && JSON.stringify(old.data||{}) !== JSON.stringify(entry.data||{})){
+        firebase.database().ref('storico_prev/' + _nightKey + '_' + Date.now()).set(old).catch(function(){});
+      }
+    }catch(e){}
+    _doSet();
+  }, function(){ _doSet(); });
+  setTimeout(_doSet, 3000); // se la lettura non risponde (offline), salva comunque
 
   // Storico illimitato — nessuna cancellazione automatica
 }
@@ -4401,6 +4431,13 @@ function exportStoricoBackup(){
     var count = Object.keys(obj).length;
     if(!count){ showDragToast('Nessun dato nello storico', 2000); return; }
     var payload = { app:'Terrazza Duomo 21', exported:new Date().toISOString(), source:source, turni:count, storico:obj };
+    // Aggiunge ciò che questo telefono ricorda e Firebase no (serate sovrascritte/perse) + ultimo rapporto di chiusura
+    try{
+      var _lb = JSON.parse(localStorage.getItem('td21_backup_storico')||'null'), _ex = {};
+      if(_lb && _lb.data){ Object.keys(_lb.data).forEach(function(k){ if(!obj[k] || JSON.stringify(obj[k]) !== JSON.stringify(_lb.data[k])) _ex[k] = _lb.data[k]; }); }
+      if(Object.keys(_ex).length) payload.copia_locale = { savedAt:_lb.savedAt, serate:_ex };
+      var _lr = localStorage.getItem('td21_last_report'); if(_lr) payload.ultimo_report_locale = JSON.parse(_lr);
+    }catch(e){}
     var d=new Date();
     var fname='Backup Terrazza21 '+String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getFullYear()).slice(-2)+'.json';
     try{
