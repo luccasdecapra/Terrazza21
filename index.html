@@ -1085,7 +1085,7 @@ var LABELS={Q1:'1 · 5°P', Q2:'2 · 5°P', Q3:'3 · 5°P', Q4:'4 · 5°P', Q5:'
 var ALL_IDS=['D1','D2','D3','D4','D5','10','9','8','7','6','5','4','2','10A','9A','8A','7A','6A','5A','4A','1','J','G7','G6','G5','G3G4','G1G2','L1S','L1D','L2S','L2D','E7','E8','E3','E4','51','52','53','54','55','56','T1','T3','T4','81','82','83',
   'Q1','Q2','Q3','Q4','Q5','Q6','Q7','Q8','Q9','Q10','Q11','Q12','Q13'];
 
-var APP_VERSION='07.12.26-20';
+var APP_VERSION='07.12.26-22';
 var TD={},CT=null,CC=0,CCB=null;
 
 var db = null;
@@ -3205,7 +3205,8 @@ function aggregateTurns(turns){
 // Mediana con un decimale ('4,2 min'); sopra 90 min come fmtExitMin
 function fmtMedMin(ms){ var m=ms/60000; if(m>=90) return fmtExitMin(ms,1); return (Math.round(m*10)/10).toString().replace('.',',')+' min'; }
 var OP_EST_CUTOFF = 1789956000000;
-var OP_EST_SHARES = [['Luccas',50],['Simone',20],['Michele',10],['Mirko',10],['Rebecca',5],['Tatiana',5]];
+// Rebecca ha fatto la cambusa solo 2 serate (su 132 prima del 21/09): 4 sono state assegnate a Michele e 1 a Mirko
+var OP_EST_SHARES = [['Luccas',50],['Simone',20],['Michele',100*(0.15-3/132)],['Mirko',10+100/132],['Rebecca',100*2/132],['Tatiana',5]];
 function opApportion(total){
   var base=OP_EST_SHARES.map(function(s,i){ var x=total*s[1]/100; return {i:i,f:Math.floor(x),r:x-Math.floor(x)}; });
   var left=total-base.reduce(function(a,b){return a+b.f;},0);
