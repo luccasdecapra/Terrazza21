@@ -295,6 +295,13 @@ select:focus,input:focus{border-color:var(--gold2);}
 .notif-card.notif-onhold{border-color:#C62828;}
 .notif-card.notif-onhold .notif-hdr{background:linear-gradient(135deg,#E53935,#C62828);}
 .notif-card.notif-onhold .notif-hdr-tav,.notif-card.notif-onhold .notif-time{color:#fff;}
+.notif-hold-tag,.notif-hold-t{display:none;}
+.notif-card.notif-heldmini{max-width:none;width:100%;background:#C62828;border-color:#C62828;border-radius:0 0 12px 12px;cursor:pointer;box-shadow:0 3px 10px rgba(198,40,40,.45);}
+.notif-card.notif-heldmini .notif-hdr{background:#C62828;padding:2px 12px;min-height:26px;}
+.notif-card.notif-heldmini .notif-body,.notif-card.notif-heldmini .notif-foot,.notif-card.notif-heldmini .notif-pax,.notif-card.notif-heldmini .notif-time,.notif-card.notif-heldmini .notif-min{display:none;}
+.notif-card.notif-heldmini .notif-hold-tag{display:inline;font-size:11px;font-weight:900;letter-spacing:.08em;color:#fff;margin-right:6px;}
+.notif-card.notif-heldmini .notif-hdr-tav{font-size:12px;color:#fff;}
+.notif-card.notif-heldmini .notif-hold-t{display:inline;font-size:12px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums;}
 .notif-btn{width:100%;padding:7px;background:#2E7D32;color:#fff;border:none;border-radius:8px;font-size:11px;font-weight:800;letter-spacing:.02em;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;}
 
 /* POP-UP USCITA (cosa portare in sala) */
@@ -1078,7 +1085,7 @@ var LABELS={Q1:'1 · 5°P', Q2:'2 · 5°P', Q3:'3 · 5°P', Q4:'4 · 5°P', Q5:'
 var ALL_IDS=['D1','D2','D3','D4','D5','10','9','8','7','6','5','4','2','10A','9A','8A','7A','6A','5A','4A','1','J','G7','G6','G5','G3G4','G1G2','L1S','L1D','L2S','L2D','E7','E8','E3','E4','51','52','53','54','55','56','T1','T3','T4','81','82','83',
   'Q1','Q2','Q3','Q4','Q5','Q6','Q7','Q8','Q9','Q10','Q11','Q12','Q13'];
 
-var APP_VERSION='07.12.26-16';
+var APP_VERSION='07.12.26-17';
 var TD={},CT=null,CC=0,CCB=null;
 
 var db = null;
@@ -2087,9 +2094,11 @@ function holdBannerUpdate(){
   var el=document.getElementById('holdBanner');
   if(!el){ el=document.createElement('div'); el.id='holdBanner'; el.addEventListener('click',function(){ var l=holdList(); if(l.length && typeof openSheet==='function'){ try{ openSheet(l[0].id); }catch(e){} } }); document.body.appendChild(el); }
   var l=holdList();
-  if(!l.length){ el.style.display='none'; return; }
   var now=Date.now();
   function mmss(ms){ var t=Math.max(0,Math.floor(ms/1000)); return Math.floor(t/60)+':'+String(t%60).padStart(2,'0'); }
+  l.forEach(function(x){ var tt=document.querySelector('#notif-'+x.id+' .notif-hold-t'); if(tt) tt.textContent=mmss(now-x.since); });
+  l=l.filter(function(x){ var cd=document.getElementById('notif-'+x.id); return !(cd && cd.classList.contains('notif-heldmini')); });
+  if(!l.length){ el.style.display='none'; return; }
   var rows=l.slice(0,3).map(function(x){ return '\u23F8 Tavolo '+getLabel(x.id)+' \u00B7 '+x.brand+' \u00B7 '+mmss(now-x.since); }).join('<br>');
   el.innerHTML='<div class="hb-t">\u23F8 Bottiglia in attesa'+(l.length>1?' ('+l.length+')':'')+'</div>'+rows+(l.length>3?'<br>+'+(l.length-3)+' altre':'');
   el.style.display='block';
@@ -4474,9 +4483,15 @@ function comandaFootHtml(key,c){
     : '<button class="notif-btn notif-btn-hold" onclick="holdComanda('+k+',true)">\u23F8 In attesa</button>');
   return hold+'<button class="notif-btn" onclick="evadiComanda('+k+(all?',true':'')+')">\u2713 Bottiglia uscita</button>';
 }
+var _heldOpen={};
 function comandaApplyHold(card,c){
   var any=(c.bottiglie||[]).some(function(l){return l.hold;});
   card.classList.toggle('notif-onhold',any);
+  var L=c.bottiglie||[], all=L.length>0&&L.every(function(l){return l.hold;});
+  var k0=card.id.replace('notif-','');
+  if(!all) delete _heldOpen[k0];
+  card.classList.toggle('notif-heldall',all);
+  card.classList.toggle('notif-heldmini',all&&!_heldOpen[k0]);
   var f=card.querySelector('.notif-foot'); if(f) f.innerHTML=comandaFootHtml(card.id.replace('notif-',''),c);
 }
 // Mette in attesa (on=true) o riprende (on=false) le bottiglie pendenti del tavolo: il tempo di uscita si ferma
@@ -4522,8 +4537,8 @@ function renderComandaNotif(key, c){
   card.className='notif-card';
   card.id='notif-'+key;
   card.innerHTML=
-    '<div class="notif-hdr"><div class="notif-hdr-l">'+liveDot+'<span class="notif-hdr-tav">Tav '+(c.label||c.tavolo)+'</span><span class="notif-pax">\u{1F464} '+paxN+'</span></div>'+
-      '<div style="display:flex;align-items:center;gap:8px;"><div class="notif-time">'+hh+'</div>'+
+    '<div class="notif-hdr"><div class="notif-hdr-l">'+liveDot+'<span class="notif-hold-tag">\u23F8 IN ATTESA</span><span class="notif-hdr-tav">Tav '+(c.label||c.tavolo)+'</span><span class="notif-pax">\u{1F464} '+paxN+'</span></div>'+
+      '<div style="display:flex;align-items:center;gap:8px;"><span class="notif-hold-t"></span><div class="notif-time">'+hh+'</div>'+
       '<button class="notif-min" onclick="toggleMinComanda(\''+key+'\')" title="Riduci">\u2013</button></div></div>'+
     '<div class="notif-body" id="notif-body-'+key+'">'+comandaBodyHtml(c)+'</div>'+
     '<div class="notif-foot">'+comandaFootHtml(key,c)+'</div>';
@@ -4532,6 +4547,7 @@ function renderComandaNotif(key, c){
   if(_minComande[key]) card.classList.add('notif-mini');
   // toccando la pillola ridotta si riapre
   card.addEventListener('click', function(ev){
+    if(card.classList.contains('notif-heldmini')){ _heldOpen[key]=true; delete _minComande[key]; card.classList.remove('notif-mini'); card.classList.remove('notif-heldmini'); return; }
     if(card.classList.contains('notif-mini') && !ev.target.closest('.notif-min')){
       toggleMinComanda(key);
     }
@@ -4545,6 +4561,7 @@ var _minComande={};
 function toggleMinComanda(key){
   var card=document.getElementById('notif-'+key);
   if(!card) return;
+  if(card.classList.contains('notif-heldall')){ delete _heldOpen[key]; delete _minComande[key]; card.classList.remove('notif-mini'); card.classList.add('notif-heldmini'); applyStackPointer(); return; }
   var mini=card.classList.toggle('notif-mini');
   _minComande[key]=mini;
   applyStackPointer();
