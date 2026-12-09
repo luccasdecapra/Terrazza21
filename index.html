@@ -1086,7 +1086,7 @@ var LABELS={Q1:'1 · 5°P', Q2:'2 · 5°P', Q3:'3 · 5°P', Q4:'4 · 5°P', Q5:'
 var ALL_IDS=['D1','D2','D3','D4','D5','10','9','8','7','6','5','4','2','10A','9A','8A','7A','6A','5A','4A','1','J','G7','G6','G5','G3G4','G1G2','L1S','L1D','L2S','L2D','E7','E8','E3','E4','51','52','53','54','55','56','T1','T3','T4','81','82','83',
   'Q1','Q2','Q3','Q4','Q5','Q6','Q7','Q8','Q9','Q10','Q11','Q12','Q13'];
 
-var APP_VERSION='07.12.26-34';
+var APP_VERSION='07.12.26-36';
 var TD={},CT=null,CC=0,CCB=null;
 
 var db = null;
@@ -3448,8 +3448,7 @@ function openYearReport(){
       '<input id="yrPw" type="password" inputmode="numeric" autocomplete="off" placeholder="Password" style="width:100%;padding:13px;border-radius:10px;border:1px solid #5c4a1a;background:#0f0c08;color:#fff;font-size:20px;text-align:center;letter-spacing:.3em;box-sizing:border-box;">'+
       '<div id="yrMsg" style="min-height:18px;margin:8px 0;font-size:12px;font-weight:700;"></div>'+
       '<button onclick="yrGo(\'it\')" style="width:100%;padding:13px 6px;background:#c9a940;color:#1a1510;border:none;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer;">Genera il rapporto</button>'+
-      '<button onclick="yrGo(\'costs\')" style="width:100%;margin-top:10px;padding:11px;background:transparent;color:#c9a940;border:1.5px solid #5c4a1a;border-radius:10px;font-size:12px;font-weight:800;cursor:pointer;">\uD83D\uDCB6 Costi delle bottiglie (foto \u00B7 margine)</button>'+
-      '<button onclick="yrGo(\'fix\')" style="width:100%;margin-top:8px;padding:10px;background:transparent;color:#8c7d6a;border:1px dashed #5c4a1a;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer;">Applica correzioni dello storico (una tantum)</button>'+
+            '<button onclick="yrGo(\'fix\')" style="width:100%;margin-top:8px;padding:10px;background:transparent;color:#8c7d6a;border:1px dashed #5c4a1a;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer;">Applica correzioni dello storico (una tantum)</button>'+
       '<button onclick="closeYearGate()" style="margin-top:12px;background:none;border:none;color:#8c7d6a;font-size:12px;cursor:pointer;">Annulla</button>'+
     '</div>';
   document.body.appendChild(g);
@@ -3473,7 +3472,6 @@ function yrGo(lang){
     }
     try{ localStorage.setItem('td21_yr_fail','0'); }catch(e){}
     if(lang==='fix'){ yrApplyFixes(); return; }
-    if(lang==='costs'){ yrOpenCosts(); return; }
     yrMsg('Generazione in corso...',true);
     yrLoadAndShow(lang);
   }).catch(function(){ yrMsg('Errore nella verifica della password.'); });
@@ -3670,161 +3668,42 @@ function wlLoadFiles(cb){
     }).catch(fin);
   }catch(e){ fin(); }
 }
-// Custos (€ pagos por garrafa) — Firebase meta/costs/<marca codificada>
-var YR_COSTS={};
-function yrCk(n){ return String(n||'').trim().replace(/[.#$\[\]\/%]/g,function(c){ return '%'+c.charCodeAt(0).toString(16); }); }
-function yrLoadCosts(cb){
-  try{
-    firebase.database().ref('meta/costs').once('value',function(s){ YR_COSTS=s.val()||{}; cb(); },function(){ cb(); });
-  }catch(e){ cb(); }
-}
-function yrCostOf(name){
-  var v=YR_COSTS[yrCk(name)];
-  if(v===undefined||v===null||v==='') return null;
-  v=parseFloat(String(v).replace(',','.'));
-  return isNaN(v)?null:v;
-}
-function yrPrep(cb){ yrLoadCosts(function(){ wlLoadFiles(cb); }); }
+function yrPrep(cb){ wlLoadFiles(cb); }
 
-var _yrCostAll=null;
-function yrOpenCosts(){
-  if(!dbStorico){ yrMsg('Firebase non pronto.'); return; }
-  yrMsg('Caricamento bottiglie...',true);
-  dbStorico.orderByChild('ts').once('value',function(snap){
-    var all=[], seen={};
-    snap.forEach(function(ch){ var v=ch.val(); if(v&&v.ts&&!seen[v.ts]){seen[v.ts]=1; all.push(v);} });
-    var R; try{ R=yrCompute(all); }catch(e){ yrMsg('Errore: '+e.message); return; }
-    if(!R){ yrMsg('Nessuna serata del 2026.'); return; }
-    yrPrep(function(){ closeYearGate(); yrCostEditor(R); });
-  });
-}
-function yrCostEditor(R){
-  var old=document.getElementById('yrCost'); if(old) old.remove();
-  var rows=Object.keys(R.brands).map(function(k){ var B=R.brands[k]; return {n:k,q:B.q,v:B.v,p:B.q?B.v/B.q:0}; })
-    .filter(function(b){ return b.v>0&&b.q>0; }).sort(function(a,b){ return b.v-a.v; });
-  var m=document.createElement('div'); m.id='yrCost';
-  m.style.cssText='position:fixed;inset:0;z-index:9650;background:#12100c;color:#f3ead2;display:flex;flex-direction:column;';
-  var h='<div style="padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 8px;border-bottom:1px solid #3a2f14;">'+
-    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">'+
-      '<div><div style="font-size:10px;letter-spacing:.2em;color:#c9a940;font-weight:800;text-transform:uppercase;">Rapporto 2026</div>'+
-      '<div style="font-size:18px;font-weight:800;">💶 Costo delle bottiglie</div></div>'+
-      '<button onclick="document.getElementById(\'yrCost\').remove()" style="background:none;border:1px solid #5c4a1a;color:#c9a940;border-radius:8px;padding:7px 12px;font-size:13px;font-weight:700;">Chiudi</button></div>'+
-    '<div style="font-size:11px;color:#a89a7c;margin:6px 0 8px;line-height:1.4;">Quanto paghiamo per <b>1 bottiglia</b> (€). Il prezzo di vendita è la media reale venduta nel 2026. Lascia vuoto ciò che ancora non sai.</div>'+
-    '<input id="yrCostQ" placeholder="Cerca bottiglia..." style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid #5c4a1a;background:#0f0c08;color:#fff;font-size:15px;">'+
-    '<div id="yrCostCnt" style="font-size:11px;color:#c9a940;margin-top:6px;font-weight:700;"></div></div>'+
-    '<div id="yrCostList" style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px 10px;">';
-  rows.forEach(function(b,i){
-    var c=yrCostOf(b.n);
-    h+='<div class="yrcr" data-n="'+yrEsc(b.n.toLowerCase())+'" style="display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid #2a2314;">'+
-      '<div style="width:46px;flex:none;background:#fff;border-radius:6px;padding:3px 0;">'+wlImgTag(b.n,50)+'</div>'+
-      '<div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:800;line-height:1.2;">'+yrEsc(b.n)+'</div>'+
-      '<div style="font-size:11px;color:#a89a7c;margin-top:2px;">'+b.q+' pz. · vendita € '+Math.round(b.p)+'</div>'+
-      '<div id="yrcm'+i+'" style="font-size:11px;font-weight:700;margin-top:1px;"></div></div>'+
-      '<div style="flex:none;display:flex;align-items:center;gap:4px;"><span style="color:#c9a940;font-weight:800;">€</span>'+
-      '<input class="yrci" data-i="'+i+'" data-k="'+yrEsc(yrCk(b.n))+'" data-p="'+b.p+'" inputmode="decimal" value="'+(c===null?'':c)+'" placeholder="costo" style="width:78px;padding:9px 8px;border-radius:8px;border:1px solid #5c4a1a;background:#0f0c08;color:#fff;font-size:16px;text-align:right;"></div></div>';
-  });
-  h+='</div><div style="padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 10px);border-top:1px solid #3a2f14;display:flex;gap:8px;">'+
-    '<button id="yrCostSave" style="flex:1;padding:13px;background:#c9a940;color:#1a1510;border:none;border-radius:10px;font-size:15px;font-weight:900;">Salva costi</button></div>';
-  m.innerHTML=h; document.body.appendChild(m);
-  function upd(inp){
-    var i=inp.getAttribute('data-i'), p=parseFloat(inp.getAttribute('data-p'))||0;
-    var c=parseFloat(String(inp.value).replace(',','.')), el=document.getElementById('yrcm'+i);
-    if(!el) return;
-    if(isNaN(c)){ el.textContent=''; return; }
-    var mg=p-c; el.style.color=mg>=0?'#6fcf7a':'#ff8a80';
-    el.textContent='margine € '+Math.round(mg)+' ('+(p>0?Math.round(mg/p*100):0)+'%)';
-  }
-  function cnt(){
-    var n=0,t=0; Array.prototype.forEach.call(m.querySelectorAll('.yrci'),function(x){ t++; if(!isNaN(parseFloat(String(x.value).replace(',','.')))) n++; });
-    document.getElementById('yrCostCnt').textContent=n+' su '+t+' con costo inserito';
-  }
-  Array.prototype.forEach.call(m.querySelectorAll('.yrci'),function(x){ upd(x); x.addEventListener('input',function(){ upd(x); cnt(); }); });
-  cnt();
-  document.getElementById('yrCostQ').addEventListener('input',function(){
-    var q=this.value.toLowerCase().trim();
-    Array.prototype.forEach.call(m.querySelectorAll('.yrcr'),function(r){ r.style.display=(!q||r.getAttribute('data-n').indexOf(q)>=0)?'flex':'none'; });
-  });
-  document.getElementById('yrCostSave').onclick=function(){
-    var upd2={}, nn=0;
-    Array.prototype.forEach.call(m.querySelectorAll('.yrci'),function(x){
-      var k=x.getAttribute('data-k'), c=parseFloat(String(x.value).replace(',','.'));
-      if(isNaN(c)){ if(YR_COSTS[k]!==undefined) upd2[k]=null; }
-      else { if(YR_COSTS[k]!==c) upd2[k]=c; }
-    });
-    var keys=Object.keys(upd2);
-    if(!keys.length){ document.getElementById('yrCostCnt').textContent='Niente da salvare.'; return; }
-    var btn=this; btn.disabled=true; btn.textContent='Salvataggio...';
-    firebase.database().ref('meta/costs').update(upd2).then(function(){
-      keys.forEach(function(k){ if(upd2[k]===null) delete YR_COSTS[k]; else YR_COSTS[k]=upd2[k]; });
-      btn.disabled=false; btn.textContent='✅ Salvato ('+keys.length+')'; setTimeout(function(){ btn.textContent='Salva costi'; },1800); cnt();
-    }).catch(function(e){ btn.disabled=false; btn.textContent='Errore nel salvataggio'; });
+var YR_BOT_T={s:'Le bottiglie',t:'Quali e quante bottiglie abbiamo servito',cont:'segue',
+  kQ:'Bottiglie vendute',kV:'Valore venduto',kL:'Etichette diverse',pz:'pz.',of:'dei ricavi',
+  top:'Le prime {n} etichette rappresentano il {p}% del valore venduto.',
+  oth:'Altre {n} etichette',tot:'TOTALE BOTTIGLIE',track:'Ogni bottiglia è tracciata dal momento in cui entra al tavolo fino all’uscita.'};
+function yrBottlesHtml(R,fi,fd,eur){
+  var C=YR_BOT_T;
+  var all=Object.keys(R.brands).map(function(k){ var B=R.brands[k]; return {n:k,q:B.q,v:B.v}; })
+    .filter(function(b){ return b.q>0; }).sort(function(a,b){ return (b.v-a.v)||(b.q-a.q); });
+  var TOP=28, top=all.slice(0,TOP), rest=all.slice(TOP);
+  var topQ=0,topV=0; top.forEach(function(b){ topQ+=b.q; topV+=b.v; });
+  var othQ=R.soldQ-topQ, othV=R.soldV-topV;
+  var card=function(b,i){
+    var share=R.soldV?b.v/R.soldV*100:0;
+    return '<div style="background:#fff;border:1px solid #e1d9c3;border-radius:10px;padding:8px 6px 9px;text-align:center;position:relative;">'+
+      '<div style="position:absolute;top:6px;left:9px;font-size:12px;font-style:italic;font-weight:300;color:#c9a940;">#'+(i+1)+'</div>'+
+      '<div style="height:118px;display:flex;align-items:center;justify-content:center;margin-top:4px;">'+wlImgTag(b.n,112)+'</div>'+
+      '<div style="font-weight:800;font-size:10.5px;line-height:1.2;min-height:26px;margin-top:6px;display:flex;align-items:center;justify-content:center;">'+yrEsc(b.n)+'</div>'+
+      '<div style="font-size:19px;font-weight:900;color:#9a7820;margin-top:3px;line-height:1;">'+fi(b.q)+' <span style="font-size:10px;font-weight:700;">'+C.pz+'</span></div>'+
+      '<div style="font-size:11px;font-weight:800;color:#1a1510;margin-top:4px;">'+eur(b.v)+'</div>'+
+      '<div style="font-size:9px;color:#8c7d6a;margin-top:1px;">'+fd(share,1)+'% '+C.of+'</div></div>';
   };
-}
-
-var YR_COST_T={
- pt:{s:'Custo × Retorno',t:'O que pagamos × o que vendemos, garrafa a garrafa',
-  rev:'Receita',cost:'Custo',mar:'Margem bruta',marP:'Margem %',roi:'Retorno por € pago',
-  bot:'Garrafa',un:'un.',cst:'Custo',ven:'Venda',mu:'Margem/un.',tc:'Custo total',tr:'Receita total',tm:'Margem total',
-  tot:'TOTAL',cov:'Custos informados para {n} garrafas diferentes, que somam {p}% da receita de garrafas.',
-  pend:'Ainda sem custo informado',nocost:'Os custos de compra ainda não foram informados. Esta seção se completa automaticamente quando forem cadastrados no app.',
-  cort:'Cortesias (garrafas oferecidas): {q} un. com custo de {c} — investimento em relacionamento, fora da margem acima.',
-  cont:'continuação',note:'Margem bruta = preço de venda registrado no app − custo informado, por garrafa, antes de impostos (IVA) e serviço.'},
- it:{s:'Costo × Ritorno',t:'Quanto paghiamo × quanto vendiamo, bottiglia per bottiglia',
-  rev:'Ricavi',cost:'Costo',mar:'Margine lordo',marP:'Margine %',roi:'Ritorno per € pagato',
-  bot:'Bottiglia',un:'pz.',cst:'Costo',ven:'Vendita',mu:'Margine/pz.',tc:'Costo totale',tr:'Ricavi totali',tm:'Margine totale',
-  tot:'TOTALE',cov:'Costi inseriti per {n} bottiglie diverse, pari al {p}% dei ricavi da bottiglie.',
-  pend:'Ancora senza costo',nocost:'I costi di acquisto non sono ancora stati inseriti. Questa sezione si completa automaticamente quando vengono registrati nell’app.',
-  cort:'Omaggi (bottiglie offerte): {q} pz. con costo di {c} — investimento in relazione, fuori dal margine sopra.',
-  cont:'segue',note:'Margine lordo = prezzo di vendita registrato nell’app − costo inserito, per bottiglia, prima di IVA e servizio.'}
-};
-function yrCostHtml(R,lang,fi,fd,eur,pc){
-  var C=YR_COST_T[lang]||YR_COST_T.pt;
-  var all=Object.keys(R.brands).map(function(k){ var B=R.brands[k]; return {n:k,q:B.q,v:B.v,p:B.q?B.v/B.q:0,c:yrCostOf(k)}; }).filter(function(b){ return b.v>0&&b.q>0; });
-  var withC=all.filter(function(b){ return b.c!==null; }).map(function(b){
-    b.tc=b.q*b.c; b.tm=b.v-b.tc; b.mu=b.p-b.c; b.mp=b.p>0?b.mu/b.p*100:0; return b; }).sort(function(a,b){ return b.tm-a.tm; });
-  var noC=all.filter(function(b){ return b.c===null; }).sort(function(a,b){ return b.v-a.v; });
-  var sRev=0,sCost=0,nBot=0; withC.forEach(function(b){ sRev+=b.v; sCost+=b.tc; nBot+=b.q; });
-  var sMar=sRev-sCost, covP=R.soldV?sRev/R.soldV*100:0;
+  var grid=function(list,off){ return '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">'+list.map(function(b,i){ return card(b,off+i); }).join('')+'</div>'; };
   var head=function(cont){ return yrHead('06',C.s,cont?C.cont:C.t); };
   var h='';
-  if(!withC.length){
-    h+='<section class="pg">'+head(false)+'<div style="font-size:13px;color:#3d3426;line-height:1.6;margin:10px 0 16px;">'+yrEsc(C.nocost)+'</div>'+
-      '<div style="font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#6a5c46;margin:6px 0;">'+C.pend+'</div>'+
-      noC.slice(0,12).map(function(b){ return '<div style="display:flex;align-items:center;gap:10px;border-bottom:1px solid #e1d9c3;padding:6px 0;"><div style="width:44px;">'+wlImgTag(b.n,44)+'</div><div style="flex:1;font-weight:700;font-size:12px;">'+yrEsc(b.n)+'</div><div style="font-size:12px;">'+fi(b.q)+' '+C.un+' · '+eur(b.v)+'</div></div>'; }).join('')+'</section>';
-    return h;
-  }
-  var per=7, pages=[]; for(var i=0;i<withC.length;i+=per) pages.push(withC.slice(i,i+per));
-  var th='<th style="padding:7px 4px;text-align:center;">';
-  var tHead='<thead><tr style="background:#1a1510;color:#c9a940;font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;"><th style="padding:7px 4px;width:50px;"></th><th style="padding:7px 4px;text-align:left;">'+C.bot+'</th>'+th+C.cst+'</th>'+th+C.ven+'</th>'+th+C.mu+'</th>'+th+C.tc+'</th>'+th+C.tr+'</th>'+th+C.tm+'</th></tr></thead>';
-  var cell='padding:6px 4px;text-align:center;font-variant-numeric:tabular-nums;';
-  var row=function(b){
-    var col=b.tm>=0?'#2e7d32':'#c62828';
-    return '<tr style="border-bottom:1px solid #e1d9c3;"><td style="padding:5px 4px;">'+wlImgTag(b.n,52)+'</td>'+
-      '<td style="padding:6px 4px;"><div style="font-weight:800;font-size:11px;line-height:1.2;">'+yrEsc(b.n)+'</div><div style="font-size:9.5px;color:#8c7d6a;">'+fi(b.q)+' '+C.un+'</div></td>'+
-      '<td style="'+cell+'font-size:11px;">'+eur(b.c)+'</td><td style="'+cell+'font-size:11px;">'+eur(b.p)+'</td>'+
-      '<td style="'+cell+'font-size:11px;font-weight:800;color:'+col+';">'+eur(b.mu)+'<div style="font-size:9px;font-weight:700;">'+fd(b.mp,0)+'%</div></td>'+
-      '<td style="'+cell+'font-size:10.5px;">'+eur(b.tc)+'</td><td style="'+cell+'font-size:10.5px;">'+eur(b.v)+'</td>'+
-      '<td style="'+cell+'font-size:11px;font-weight:900;color:'+col+';">'+eur(b.tm)+'</td></tr>'; };
-  // Pagina riepilogo
-  var prCost=0,prQ=0; Object.keys(R.prBrands||{}).forEach(function(k){ var c=yrCostOf(k); if(c!==null){ prCost+=R.prBrands[k].q*c; prQ+=R.prBrands[k].q; } });
   h+='<section class="pg">'+head(false)+
-    '<div style="display:flex;gap:7px;margin-bottom:8px;">'+yrStat(eur(sRev),C.rev)+yrStat(eur(sCost),C.cost)+yrStat(eur(sMar),C.mar)+'</div>'+
-    '<div style="display:flex;gap:7px;margin-bottom:10px;">'+yrStat(fd(sRev>0?sMar/sRev*100:0,1)+'%',C.marP)+yrStat('× '+fd(sCost>0?sRev/sCost:0,2),C.roi)+'</div>'+
-    '<div style="font-size:10.5px;color:#6a5c46;margin-bottom:10px;">'+C.cov.replace('{n}',withC.length).replace('{p}',fd(covP,0))+'</div>'+
-    '<table style="width:100%;border-collapse:collapse;">'+tHead+'<tbody>'+pages[0].map(row).join('')+'</tbody></table></section>';
-  for(var pi=1;pi<pages.length;pi++){
-    var last=(pi===pages.length-1);
-    h+='<section class="pg">'+head(true)+'<table style="width:100%;border-collapse:collapse;">'+tHead+'<tbody>'+pages[pi].map(row).join('')+
-      (last?'<tr style="background:#f4eedb;font-weight:900;"><td></td><td style="padding:9px 4px;font-size:12px;">'+C.tot+' · '+fi(nBot)+' '+C.un+'</td><td></td><td></td><td></td><td style="'+cell+'font-size:11px;">'+eur(sCost)+'</td><td style="'+cell+'font-size:11px;">'+eur(sRev)+'</td><td style="'+cell+'font-size:12px;color:'+(sMar>=0?'#2e7d32':'#c62828')+';">'+eur(sMar)+'</td></tr>':'')+
-      '</tbody></table>'+
-      (last?'<div style="margin-top:14px;font-size:11px;color:#3d3426;line-height:1.5;">'+(prQ?C.cort.replace('{q}',fi(prQ)).replace('{c}',eur(prCost))+' ':'')+C.note+'</div>'+
-        (noC.length?'<div style="font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#6a5c46;margin:14px 0 4px;">'+C.pend+' ('+noC.length+')</div><div style="font-size:10px;color:#6a5c46;line-height:1.5;">'+noC.slice(0,25).map(function(b){ return yrEsc(b.n)+' ('+fi(b.q)+')'; }).join(' · ')+'</div>':''):'')+
-      '</section>';
-  }
-  if(pages.length===1){
-    // totali nella stessa pagina
-    h=h.replace('</tbody></table></section>','<tr style="background:#f4eedb;font-weight:900;"><td></td><td style="padding:9px 4px;font-size:12px;">'+C.tot+' · '+fi(nBot)+' '+C.un+'</td><td></td><td></td><td></td><td style="'+cell+'font-size:11px;">'+eur(sCost)+'</td><td style="'+cell+'font-size:11px;">'+eur(sRev)+'</td><td style="'+cell+'font-size:12px;">'+eur(sMar)+'</td></tr></tbody></table><div style="margin-top:12px;font-size:11px;color:#3d3426;line-height:1.5;">'+(prQ?C.cort.replace('{q}',fi(prQ)).replace('{c}',eur(prCost))+' ':'')+C.note+'</div></section>');
-  }
+    '<div style="display:flex;gap:7px;margin-bottom:10px;">'+yrStat(fi(R.soldQ),C.kQ)+yrStat(eur(R.soldV),C.kV)+yrStat(fi(all.length),C.kL)+'</div>'+
+    grid(top.slice(0,8),0)+'</section>';
+  h+='<section class="pg">'+head(true)+grid(top.slice(8,20),8)+'</section>';
+  h+='<section class="pg">'+head(true)+grid(top.slice(20,28),20)+
+    '<div style="margin-top:12px;font-size:11px;color:#3d3426;">'+C.top.replace('{n}',top.length).replace('{p}',fd(R.soldV?topV/R.soldV*100:0,0))+'</div>'+
+    '<table style="width:100%;border-collapse:collapse;margin-top:12px;">'+
+      '<tr style="border-bottom:1px solid #e1d9c3;"><td style="padding:9px 4px;font-size:12px;font-weight:700;">'+C.oth.replace('{n}',fi(rest.length))+'</td><td style="padding:9px 4px;text-align:right;font-size:12px;">'+fi(othQ)+' '+C.pz+'</td><td style="padding:9px 4px;text-align:right;font-size:12px;">'+eur(othV)+'</td></tr>'+
+      '<tr style="background:#1a1510;color:#c9a940;font-weight:900;"><td style="padding:11px 8px;font-size:12.5px;letter-spacing:.06em;">'+C.tot+'</td><td style="padding:11px 4px;text-align:right;font-size:14px;">'+fi(R.soldQ)+' '+C.pz+'</td><td style="padding:11px 8px;text-align:right;font-size:14px;">'+eur(R.soldV)+'</td></tr></table>'+
+    '<div style="margin-top:10px;font-size:10.5px;color:#6a5c46;font-style:italic;">'+C.track+'</div></section>';
   return h;
 }
 
@@ -3836,7 +3715,6 @@ var YR_FIXES=[
  {k:'1795834800000',t:'4',a:'price',b:'Pinot grigio',q:1,v:300},
  {k:'1796180400000',t:'5',a:'price',b:'Chardonnay',q:1,v:300},
  {k:'1793415600000',t:'D3',a:'price',b:'Jagermeister',q:1,v:300},
- {k:'1787969199405',t:'G5',a:'remove',b:'Dom Perignon Mathuzalem 6,0l',q:1},
  {k:'1784408400000',t:'D5',a:'prclient',b:'Bianca vigna Offerte C.Grimoldi',q:3},
  {k:'1791856800000',t:'81',a:'prclient',b:'Prestato PP 2 Classe Azul Anejo',q:2},
  {k:'1793329200000',t:'D1',a:'prclient',b:'Moet Brut Imperial - Offerta',q:2},
@@ -3892,7 +3770,7 @@ function yrFixEntry(e,fixes,log){
 }
 function yrApplyFixes(){
   if(!dbStorico){ yrMsg('Firebase non pronto.'); return; }
-  if(!window.confirm('Applicare '+YR_FIXES.length+' correzioni allo storico (prezzi, omaggi e una bottiglia non venduta)?\nI dati originali restano salvati in backup.')){ yrMsg(''); return; }
+  if(!window.confirm('Applicare '+YR_FIXES.length+' correzioni allo storico (prezzi e omaggi)?\nI dati originali restano salvati in backup.')){ yrMsg(''); return; }
   var byKey={}; YR_FIXES.forEach(function(f){ (byKey[f.k]=byKey[f.k]||[]).push(f); });
   var keys=Object.keys(byKey), log={ok:0,done:0,miss:0}, pending=keys.length;
   yrMsg('Applicazione in corso...',true);
@@ -4169,7 +4047,7 @@ function yrHtml(R,lang){
       '<tr style="background:#f4eedb;font-weight:800;"><td style="padding:9px 8px;">'+T.teamAvg+'</td><td></td><td></td><td style="padding:9px 8px;text-align:center;">'+mmm(tS/tN)+'</td></tr></tbody></table></section>';
   }
   // 6 Costo x Ritorno
-  try{ h+=yrCostHtml(R,'it',fi,fd,eur,pc); /* sezione Costo × Ritorno: solo in italiano */ }catch(e){ console.error(e); }
+  try{ h+=yrBottlesHtml(R,fi,fd,eur); }catch(e){ console.error(e); }
   // 7 Metodo
   h+='<section class="pg" style="page-break-after:auto;">'+yrHead('07',T.s6,'')+
     T.notes.map(function(t){ return '<div style="display:flex;gap:8px;font-size:11.5px;margin:7px 0;color:#3d3426;line-height:1.5;"><span style="color:#c9a940;font-weight:900;">•</span><span>'+t+'</span></div>'; }).join('')+
