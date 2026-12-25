@@ -456,6 +456,8 @@ body{max-width:none;}
   .ntab{padding:5px 0 4px;}
   .page{padding:6px max(12px,env(safe-area-inset-right,0px)) 14px max(12px,env(safe-area-inset-left,0px));}
   .sheet{max-height:96dvh;}
+  #page-map{overflow-y:auto;}
+  #mapFit{max-width:920px;margin-left:auto;margin-right:auto;}
 }
 </style>
 </head>
@@ -6154,6 +6156,11 @@ function fitMap(){
     fit.style.setProperty('--k',k);
     fit.style.transform = s<1 ? 'scale('+s+')' : '';
   }
+  // horizontal no telefone: layout natural com rolagem, sem escala herdada
+  if(window.innerWidth>window.innerHeight && window.innerHeight<620){
+    apply(1,1,1); page.scrollTop=0; return;
+  }
+  apply(1,1,1);
   for(var i=0;i<_FIT_LEVELS.length;i++){
     apply(_FIT_LEVELS[i][0],_FIT_LEVELS[i][1],1);
     if(over()<=0) return;
@@ -6168,7 +6175,10 @@ function fitMap(){
 var _fitT=null;
 function fitMapSoon(){ clearTimeout(_fitT); _fitT=setTimeout(fitMap,60); }
 window.addEventListener('resize', fitMapSoon);
-window.addEventListener('orientationchange', function(){ setTimeout(fitMap,350); });
+if(window.visualViewport) window.visualViewport.addEventListener('resize', fitMapSoon);
+window.addEventListener('orientationchange', function(){
+  [0,150,400,800].forEach(function(ms){ setTimeout(fitMap,ms); });
+});
 window.addEventListener('load', function(){ fitMap(); setTimeout(fitMap,400); });
 document.addEventListener('DOMContentLoaded', function(){ setTimeout(fitMap,0); });
 
