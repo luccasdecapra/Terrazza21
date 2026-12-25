@@ -435,6 +435,28 @@ select:focus,input:focus{border-color:var(--gold2);}
 .cbtns button{flex:1;padding:13px;border-radius:var(--rsm);font-family:-apple-system,sans-serif;font-size:13px;font-weight:700;cursor:pointer;}
 .ccx{background:var(--bg3);border:2px solid var(--border);color:var(--mid);}
 .cok{background:var(--red);border:none;color:#fff;}
+
+/* RESPONSIVO — telefone, telefone na horizontal, dobrável aberto e computador */
+body{max-width:none;}
+.hdr-inner,.nav{max-width:1280px;margin-left:auto;margin-right:auto;width:100%;}
+.page>*{max-width:1280px;margin-left:auto;margin-right:auto;width:100%;}
+@media(min-width:700px){
+  .page{padding:14px 18px 28px;}
+  .sheet,.pdf-box,.smod-box,.cbox{max-width:620px;}
+  .notif-card{max-width:560px;}
+}
+@media(min-width:1100px){
+  .page{padding:18px 28px 36px;}
+  .ntab{font-size:11px;}
+}
+@media(orientation:landscape) and (max-height:520px){
+  .hdr{padding-top:env(safe-area-inset-top,0px);}
+  .hdr-inner{padding:2px 14px 0;}
+  .hclock-time{font-size:14px;}
+  .ntab{padding:5px 0 4px;}
+  .page{padding:6px max(12px,env(safe-area-inset-right,0px)) 14px max(12px,env(safe-area-inset-left,0px));}
+  .sheet{max-height:96dvh;}
+}
 </style>
 </head>
 <body>
@@ -6197,7 +6219,7 @@ window.addEventListener('DOMContentLoaded',function(){
     description: "Gestione tavoli Terrazza Duomo 21 Lounge Bar",
     start_url: location.href.split('?')[0],
     display: "standalone",
-    orientation: "portrait",
+    orientation: "any",
     background_color: "#1a1510",
     theme_color: "#1a1510",
     icons: [
